@@ -211,6 +211,17 @@ input {
   font-weight: 700;
   backdrop-filter: blur(10px);
 }
+.revenue-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.revenue-filters .schedule-input { width: auto; min-width: 145px; }
+.revenue-summary { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+.revenue-summary .info-card h2 { margin: 8px 0 0; }
+.revenue-table { min-width: 620px; }
+@media (max-width: 600px) {
+  .revenue-header { display: grid; }
+  .revenue-filters { display: grid; grid-template-columns: 1fr; width: 100%; }
+  .revenue-filters .schedule-input { width: 100%; }
+  .revenue-summary { grid-template-columns: 1fr; }
+}
 .brand-logo-sidebar {
   width: 48px;
   height: 29px;

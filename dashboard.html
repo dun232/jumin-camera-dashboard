@@ -29,7 +29,8 @@
       <nav class="menu">
         <a class="menu-item active" href="#overview" data-view="overview">Tổng quan</a>
         <a class="menu-item" href="#rental-calendar" data-view="rental-calendar">Lịch thuê</a>
-        <a class="menu-item" href="#devices">Thiết bị</a>
+        <a class="menu-item" href="#revenue" data-view="revenue">Doanh thu</a>
+        <a class="menu-item" href="#devices" data-view="devices">Thiết bị</a>
       </nav>
     </aside>
     <main class="dashboard-main">
@@ -103,7 +104,24 @@
           <p>Đang tải lịch thuê...</p>
         </div>
       </section>
-      <section id="devices" class="panel">
+      <section id="revenue" class="panel dashboard-view-hidden">
+        <div class="panel-header revenue-header">
+          <div><p class="small-label">Báo cáo kinh doanh</p><h2>Doanh thu</h2></div>
+          <div class="revenue-filters">
+            <select id="revenuePeriodType" class="schedule-input"><option value="week">Theo tuần</option><option value="month">Theo tháng</option><option value="year">Theo năm</option></select>
+            <input id="revenueWeekValue" class="schedule-input" type="date">
+            <input id="revenueMonthValue" class="schedule-input" type="month" hidden>
+            <input id="revenueYearValue" class="schedule-input" type="number" min="2020" max="2100" step="1" hidden>
+          </div>
+        </div>
+        <div class="cards-grid revenue-summary">
+          <article class="info-card card-quaternary"><p>Tổng doanh thu</p><h2 id="filteredRevenueTotal">₫ 0</h2></article>
+          <article class="info-card card-secondary"><p>Số đơn</p><h2 id="filteredRevenueOrders">0</h2></article>
+          <article class="info-card card-tertiary"><p>Trung bình / đơn</p><h2 id="filteredRevenueAverage">₫ 0</h2></article>
+        </div>
+        <div class="table-wrap"><table class="revenue-table"><thead><tr><th>Ngày thuê</th><th>Khách hàng</th><th>Giá thuê</th><th>Trạng thái</th></tr></thead><tbody id="revenueTableBody"></tbody></table></div>
+      </section>
+      <section id="devices" class="panel dashboard-view-hidden">
         <div class="panel-header">
           <h2>Thiết bị nổi bật</h2>
         </div>
@@ -360,6 +378,42 @@
       const orderTotal=document.getElementById('orderTotal');
       if(orderTotal) orderTotal.textContent=allEntries.length.toLocaleString('vi-VN');
       renderRentalCalendar();
+      renderRevenueReport();
+    }
+    function formatCurrency(value){ return '₫ '+Math.round(value||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+    function entryRevenueDate(entry){
+      const direct=entry.dateObj?new Date(entry.dateObj):null;
+      if(direct&&!isNaN(direct.getTime())) return direct;
+      const value=rentalDateTimeValues(entry).start;
+      if(!value) return null;
+      const [year,month,day]=value.split('-').map(Number); return new Date(year,month-1,day);
+    }
+    function renderRevenueReport(){
+      const tbody=document.getElementById('revenueTableBody'); if(!tbody) return;
+      const type=document.getElementById('revenuePeriodType')?.value||'week';
+      const weekInput=document.getElementById('revenueWeekValue');
+      const monthInput=document.getElementById('revenueMonthValue');
+      const yearInput=document.getElementById('revenueYearValue');
+      if(!weekInput.value) weekInput.value=new Date().toISOString().slice(0,10);
+      if(!monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
+      if(!yearInput.value) yearInput.value=new Date().getFullYear();
+      weekInput.hidden=type!=='week'; monthInput.hidden=type!=='month'; yearInput.hidden=type!=='year';
+      let from,to,label;
+      if(type==='week'){
+        const selected=new Date(`${weekInput.value}T00:00:00`); const day=(selected.getDay()+6)%7;
+        from=new Date(selected); from.setDate(selected.getDate()-day); to=new Date(from); to.setDate(from.getDate()+7); label='tuần';
+      }else if(type==='month'){
+        const [year,month]=monthInput.value.split('-').map(Number); from=new Date(year,month-1,1); to=new Date(year,month,1); label='tháng';
+      }else{ const year=Number(yearInput.value); from=new Date(year,0,1); to=new Date(year+1,0,1); label='năm'; }
+      const entries=allEntries.filter(entry=>{
+        const date=entryRevenueDate(entry); const cancelled=/hủy/i.test(entry.status||'');
+        return date&&!cancelled&&date>=from&&date<to;
+      });
+      const total=entries.reduce((sum,entry)=>sum+(Number((entry.price||'').replace(/[^0-9]/g,''))||0),0);
+      document.getElementById('filteredRevenueTotal').textContent=formatCurrency(total);
+      document.getElementById('filteredRevenueOrders').textContent=entries.length.toLocaleString('vi-VN');
+      document.getElementById('filteredRevenueAverage').textContent=formatCurrency(entries.length?total/entries.length:0);
+      tbody.innerHTML=entries.length?entries.sort((a,b)=>entryRevenueDate(b)-entryRevenueDate(a)).map(entry=>`<tr><td>${entryRevenueDate(entry).toLocaleDateString('vi-VN')}</td><td>${escapeHTML(entry.name||'')}</td><td>${escapeHTML(entry.price||'')}</td><td>${escapeHTML(entry.status||'')}</td></tr>`).join(''):`<tr><td colspan="4">Không có doanh thu trong ${label} đã chọn.</td></tr>`;
     }
     function renderRentalCalendar(){
       const container=document.getElementById('rentalCalendarList'); if(!container) return;
@@ -378,10 +432,10 @@
       container.querySelectorAll('.calendar-day:not(.calendar-day-outside)').forEach(cell=>cell.addEventListener('click',()=>{ const [cellYear,cellMonth,cellDay]=cell.dataset.calendarDate.split('-').map(Number); const key=cell.dataset.calendarDate; const entries=groups.get(key)||[]; const currentNames=entries.map(entry=>entry.name||'Chưa có thông tin').join('\n'); const edited=prompt(`Tên khách ngày ${cellDay}/${cellMonth+1}/${cellYear}\n(Mỗi dòng một khách)`,currentNames); if(edited===null) return; const names=edited.split(/\r?\n/).map(name=>name.trim()).filter(Boolean); names.forEach((name,index)=>{ if(entries[index]) entries[index].name=name; else { const dateObj=new Date(cellYear,cellMonth,cellDay); allEntries.push({id:`manual-calendar-${Date.now()}-${index}`,month:`Tháng ${cellMonth+1}`,date:`${cellDay}/${cellMonth+1}`,name,phone:'',time:'',price:'',status:'',note:'',dateObj,dateDiff:Math.abs(dateObj-new Date()),rentalRange:`Từ ngày ${formatShortDate(dateObj)}`}); } }); for(let index=names.length;index<entries.length;index++) entries[index].name='Chưa có thông tin'; saveEntries(); renderPage(currentPage); }));
     }
     function switchDashboardView(view){
-      const calendar=document.getElementById('rental-calendar'); const overview=document.getElementById('overview'); const schedule=document.getElementById('schedule');
-      const showCalendar=view==='rental-calendar';
-      calendar?.classList.toggle('dashboard-view-hidden',!showCalendar); overview?.classList.toggle('dashboard-view-hidden',showCalendar); schedule?.classList.toggle('dashboard-view-hidden',showCalendar);
+      const views={overview:['overview','schedule'], 'rental-calendar':['rental-calendar'], revenue:['revenue'], devices:['devices']};
+      ['overview','schedule','rental-calendar','revenue','devices'].forEach(id=>document.getElementById(id)?.classList.toggle('dashboard-view-hidden',!(views[view]||views.overview).includes(id)));
       document.querySelectorAll('.menu-item[data-view]').forEach(item=>item.classList.toggle('active',item.dataset.view===view));
+      if(view==='revenue') renderRevenueReport();
       window.scrollTo({top:0,left:0,behavior:'auto'});
     }
     function inputCell(field,value,type='text'){
@@ -543,6 +597,7 @@
       document.querySelector('#scheduleTable tbody')?.addEventListener('change',handleStatusChange);
       document.addEventListener('click',handleOutsideEditClick);
       document.querySelectorAll('.menu-item[data-view]').forEach(item=>item.addEventListener('click',event=>{ event.preventDefault(); switchDashboardView(item.dataset.view); }));
+      ['revenuePeriodType','revenueWeekValue','revenueMonthValue','revenueYearValue'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderRevenueReport));
       try{
         const scheduleSnapshot=await firebase.database().ref('scheduleEntries').once('value');
         if(scheduleSnapshot.exists()){
