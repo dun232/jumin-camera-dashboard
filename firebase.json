@@ -1,0 +1,24 @@
+{
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "firebase-debug.log",
+      "sheet.csv",
+      "sanitize-sheet.js",
+      "prepare-database.js",
+      "preview-server.js",
+      "database.rules.json",
+      "database-seed.json",
+      "google-apps-script.gs",
+      "GOOGLE-SHEETS-SYNC.md",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true
+  }
+}

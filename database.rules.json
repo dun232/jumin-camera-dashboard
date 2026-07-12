@@ -1,0 +1,6 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.token.email == 'thangvn6@jumin.local'",
+    ".write": "auth != null && auth.token.email == 'thangvn6@jumin.local'"
+  }
+}

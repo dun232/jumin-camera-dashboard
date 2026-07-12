@@ -1,0 +1,9 @@
+.firebase/
+firebase-debug.log
+.preview-out.log
+.preview-error.log
+node_modules/
+sheet.csv
+database-seed.json
+.DS_Store
+Thumbs.db

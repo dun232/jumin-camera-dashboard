@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập - Jumin Camera</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+</head>
+<body>
+  <main class="page-login">
+    <section class="login-panel">
+      <div class="login-card">
+        <h1>Jumin Camera</h1>
+        <p>Đăng nhập bằng tài khoản quản trị để xem dữ liệu khách hàng.</p>
+        <p id="embeddedBrowserNotice" class="embedded-browser-notice" hidden></p>
+        <form id="directLoginForm" class="direct-login-form">
+          <label><span>Tên người dùng</span><input id="directUsername" autocomplete="username" placeholder="Nhập tên người dùng" required /></label>
+          <label><span>Mật khẩu</span><input id="directPassword" type="password" autocomplete="current-password" required /></label>
+          <button class="login-button" type="submit">Đăng nhập</button>
+          <button id="forgotPassword" class="login-link-button" type="button" hidden>Quên mật khẩu?</button>
+        </form>
+        <div class="login-divider" hidden><span>hoặc</span></div>
+        <button id="googleLogin" class="login-button" type="button" hidden>Đăng nhập bằng Google</button>
+        <p id="loginError" role="alert"></p>
+      </div>
+    </section>
+  </main>
+  <script>
+    firebase.initializeApp({
+      apiKey: 'AIzaSyDVPufaKynEALQbROqEak-v4U4nBr744w8',
+      authDomain: 'jumin-camera-hn-244cd.firebaseapp.com',
+      projectId: 'jumin-camera-hn',
+      appId: '1:1004136816063:web:47430df742476ca5d3550a'
+    });
+    const allowedEmails = ['thangvn6@jumin.local'];
+    const directAccounts = { thangvn6: 'thangvn6@jumin.local' };
+    const resolveLoginEmail = value => directAccounts[(value || '').trim().toLowerCase()] || (value || '').trim().toLowerCase();
+    const isAllowedEmail = email => allowedEmails.includes((email || '').toLowerCase());
+    const AUTH_LAST_ACTIVE_KEY = 'jumin-camera-auth-last-active';
+    const AUTH_IDLE_LIMIT = 7 * 24 * 60 * 60 * 1000;
+    const sessionExpired = () => { const last = Number(localStorage.getItem(AUTH_LAST_ACTIVE_KEY)); return last > 0 && Date.now() - last > AUTH_IDLE_LIMIT; };
+    const markAuthActivity = () => localStorage.setItem(AUTH_LAST_ACTIVE_KEY, String(Date.now()));
+    const isSafari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+    const isEmbeddedBrowser = /FBAN|FBAV|Instagram|Messenger|Zalo|Line\//i.test(navigator.userAgent) || /; wv\)/i.test(navigator.userAgent);
+    const errorBox = document.getElementById('loginError');
+    if (isEmbeddedBrowser) {
+      const notice = document.getElementById('embeddedBrowserNotice');
+      notice.hidden = false;
+      notice.textContent = 'Bạn đang mở trang trong Messenger/Zalo/Facebook. Hãy đăng nhập trực tiếp bằng tài khoản thangvn6 bên dưới.';
+    }
+    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
+    firebase.auth().onAuthStateChanged(async user => {
+      if (user && isAllowedEmail(user.email)) {
+        if (sessionExpired()) {
+          await firebase.auth().signOut();
+          localStorage.removeItem(AUTH_LAST_ACTIVE_KEY);
+          errorBox.textContent = 'Phiên đăng nhập đã hết hạn sau 7 ngày không hoạt động. Vui lòng đăng nhập lại.';
+          return;
+        }
+        markAuthActivity();
+        window.location.replace('/dashboard');
+      }
+      else if (user) {
+        await firebase.auth().signOut();
+        errorBox.textContent = `Tài khoản ${user.email || '(không xác định)'} không có quyền truy cập.`;
+      }
+    });
+    document.getElementById('directLoginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      errorBox.textContent = '';
+      const email = resolveLoginEmail(document.getElementById('directUsername').value);
+      const password = document.getElementById('directPassword').value;
+      try {
+        const result = await firebase.auth().signInWithEmailAndPassword(email, password);
+        if (!isAllowedEmail(result.user.email)) throw new Error('Tài khoản không có quyền truy cập');
+        markAuthActivity();
+        window.location.replace('/dashboard');
+      } catch (error) {
+        console.error(error);
+        const firstSetup = ['auth/user-not-found','auth/invalid-credential','auth/operation-not-allowed'].includes(error.code);
+        errorBox.textContent = firstSetup
+          ? 'Tên người dùng hoặc mật khẩu không đúng.'
+          : `Không thể đăng nhập (${error.code || 'unknown'}): ${error.message || ''}`;
+      }
+    });
+    document.getElementById('forgotPassword').addEventListener('click', async () => {
+      errorBox.textContent = '';
+      try {
+        const email = resolveLoginEmail(document.getElementById('directUsername').value);
+        await firebase.auth().sendPasswordResetEmail(email);
+        errorBox.textContent = `Đã gửi liên kết đặt lại mật khẩu tới ${email}.`;
+      } catch (error) {
+        console.error(error);
+        errorBox.textContent = `Không thể gửi email đặt lại mật khẩu (${error.code || 'unknown'}).`;
+      }
+    });
+    document.getElementById('googleLogin').addEventListener('click', async () => {
+      errorBox.textContent = '';
+      if (isEmbeddedBrowser) {
+        errorBox.textContent = 'Google không cho phép đăng nhập trong trình duyệt của Messenger/Zalo/Facebook. Hãy dùng thangvn6 hoặc mở trang bằng Safari/Chrome.';
+        return;
+      }
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        if (isSafari) {
+          await firebase.auth().signInWithRedirect(provider);
+          return;
+        }
+        const result = await firebase.auth().signInWithPopup(provider);
+        if (!isAllowedEmail(result.user.email)) {
+          await firebase.auth().signOut();
+          errorBox.textContent = 'Tài khoản này không có quyền truy cập.';
+          return;
+        }
+        const pendingPassword = document.getElementById('directPassword').value;
+        if (result.user.email.toLowerCase() === 'apeach232@gmail.com' && pendingPassword) {
+          try {
+            const credential = firebase.auth.EmailAuthProvider.credential('apeach232@gmail.com', pendingPassword);
+            await result.user.linkWithCredential(credential);
+          } catch (linkError) {
+            if (linkError.code !== 'auth/provider-already-linked' && linkError.code !== 'auth/email-already-in-use') throw linkError;
+          }
+        }
+        markAuthActivity();
+        window.location.replace('/dashboard');
+      } catch (error) {
+        errorBox.textContent = `Không thể đăng nhập (${error.code || 'unknown'}): ${error.message || 'Vui lòng thử lại.'}`;
+        console.error(error);
+      }
+    });
+  </script>
+</body>
+</html>
