@@ -28,6 +28,7 @@
       </div>
       <nav class="menu">
         <a class="menu-item active" href="#overview" data-view="overview">Tổng quan</a>
+        <a class="menu-item" href="#upcoming" data-view="upcoming">Đang &amp; sắp thuê</a>
         <a class="menu-item" href="#rental-calendar" data-view="rental-calendar">Lịch thuê</a>
         <a class="menu-item" href="#revenue" data-view="revenue">Doanh thu</a>
         <a class="menu-item" href="#devices" data-view="devices">Thiết bị</a>
@@ -97,6 +98,16 @@
         </div>
         <div id="schedulePagination" style="margin-top: 16px; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;">
         </div>
+      </section>
+      <section id="upcoming" class="panel dashboard-view-hidden">
+        <div class="panel-header">
+          <div>
+            <p class="small-label">Từ hôm nay trở đi</p>
+            <h2>Đang &amp; sắp thuê</h2>
+          </div>
+          <p class="upcoming-summary"><span id="upcomingActiveCount">0</span> đang thuê · <span id="upcomingFutureCount">0</span> sắp tới</p>
+        </div>
+        <div id="upcomingList" class="upcoming-list"></div>
       </section>
       <section id="rental-calendar" class="panel dashboard-view-hidden">
         <div class="panel-header">
@@ -507,6 +518,7 @@
       if(revenue) revenue.textContent='₫ '+total.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
       const orderTotal=document.getElementById('orderTotal');
       if(orderTotal) orderTotal.textContent=allEntries.length.toLocaleString('vi-VN');
+      if(!document.getElementById('upcoming')?.classList.contains('dashboard-view-hidden')) renderUpcoming();
       renderRentalCalendar();
       renderRevenueReport();
     }
@@ -557,11 +569,71 @@
       document.getElementById('filteredRevenueOrders').textContent=entries.length.toLocaleString('vi-VN');
       tbody.innerHTML=entries.length?entries.sort((a,b)=>entryRevenueDate(b)-entryRevenueDate(a)).map(entry=>{ const record=deviceRecord(entry.device); const device=record.name; const deviceClass=`device-${record.variant}`; return `<tr><td data-label="Ngày thuê">${entryRevenueDate(entry).toLocaleDateString('vi-VN')}</td><td data-label="Khách hàng">${escapeHTML(entry.name||'')}</td><td data-label="Thiết bị"><span class="revenue-device-badge ${deviceClass}">${device}</span></td><td data-label="Giá thuê">${escapeHTML(entry.price||'')}</td><td data-label="Trạng thái">${escapeHTML(entry.status||'')}</td></tr>`; }).join(''):`<tr><td colspan="5">Không có doanh thu trong ${label} và thiết bị đã chọn.</td></tr>`;
     }
+    // Khoảng ngày thuê của một đơn, đã cắt về 00:00 để so sánh theo ngày.
+    // Ngày trả lấy từ rangeEndObj, nếu thiếu thì đọc ngày cuối trong chuỗi "Từ … đến …".
+    function entryDateRange(entry){
+      if(!entry||!entry.dateObj) return null;
+      const start=new Date(entry.dateObj);
+      if(isNaN(start.getTime())) return null;
+      let end=entry.rangeEndObj?new Date(entry.rangeEndObj):null;
+      if(!end||isNaN(end.getTime())){
+        const matches=[...(entry.rentalRange||'').matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/g)];
+        if(matches.length>1){
+          let endYear=parseInt(matches[matches.length-1][3],10);
+          if(endYear<100) endYear+=2000;
+          end=new Date(endYear,parseInt(matches[matches.length-1][2],10)-1,parseInt(matches[matches.length-1][1],10));
+        }
+      }
+      if(!end||isNaN(end.getTime())||end<start) end=new Date(start);
+      return {start:new Date(start.getFullYear(),start.getMonth(),start.getDate()),end:new Date(end.getFullYear(),end.getMonth(),end.getDate())};
+    }
+    function startOfToday(){ const now=new Date(); return new Date(now.getFullYear(),now.getMonth(),now.getDate()); }
+    const DAY_MS=24*60*60*1000;
+    function dayDiff(from,to){ return Math.round((to-from)/DAY_MS); }
+    function formatDayMonth(date){ return `${date.getDate()}/${date.getMonth()+1}`; }
+    // Trang "Đang & sắp thuê": chỉ các đơn còn liên quan từ hôm nay trở đi.
+    // Đơn đã trả xong và đơn đã hủy không hiện ở đây.
+    function renderUpcoming(){
+      const container=document.getElementById('upcomingList'); if(!container) return;
+      const today=startOfToday();
+      const active=[], future=[];
+      allEntries.forEach(entry=>{
+        if(/hủy/i.test(entry.status||'')) return;
+        const range=entryDateRange(entry);
+        if(!range||range.end<today) return;
+        (range.start<=today?active:future).push({entry,range});
+      });
+      const byStart=(a,b)=>a.range.start-b.range.start||String(a.entry.name||'').localeCompare(String(b.entry.name||''),'vi');
+      active.sort(byStart); future.sort(byStart);
+      document.getElementById('upcomingActiveCount').textContent=active.length.toLocaleString('vi-VN');
+      document.getElementById('upcomingFutureCount').textContent=future.length.toLocaleString('vi-VN');
+      const card=(slot,kind)=>{
+        const entry=slot.entry, record=deviceRecord(entry.device);
+        const timing=kind==='active'
+          ? (slot.range.end.getTime()===today.getTime()?'Trả trong hôm nay':`Còn ${dayDiff(today,slot.range.end)} ngày, trả ${formatDayMonth(slot.range.end)}`)
+          : (dayDiff(today,slot.range.start)===1?'Nhận vào ngày mai':`Còn ${dayDiff(today,slot.range.start)} ngày nữa nhận`);
+        const facts=[
+          entry.phone?`<div><dt>Điện thoại</dt><dd><a href="tel:${escapeHTML(entry.phone)}">${escapeHTML(entry.phone)}</a></dd></div>`:'',
+          entry.price?`<div><dt>Giá thuê</dt><dd>${escapeHTML(entry.price)}</dd></div>`:'',
+          entry.status?`<div><dt>Trạng thái</dt><dd>${escapeHTML(entry.status)}</dd></div>`:'',
+          entry.socialContact?`<div><dt>Liên hệ</dt><dd>${escapeHTML(entry.socialContact)}</dd></div>`:''
+        ].join('');
+        return `<article class="upcoming-card device-${record.variant}">
+          <header><h4>${escapeHTML(entry.name||'Chưa có thông tin')}</h4><span class="revenue-device-badge device-${record.variant}">${escapeHTML(record.name)}</span></header>
+          <p class="upcoming-when"><strong>${escapeHTML(entry.rentalRange||formatDayMonth(slot.range.start))}</strong><span class="upcoming-timing">${timing}</span></p>
+          ${facts?`<dl class="upcoming-facts">${facts}</dl>`:''}
+          ${entry.note?`<p class="upcoming-note">${escapeHTML(entry.note)}</p>`:''}
+        </article>`;
+      };
+      const section=(slots,kind,empty)=>slots.length?slots.map(slot=>card(slot,kind)).join(''):`<p class="upcoming-empty">${empty}</p>`;
+      container.innerHTML=`<div class="upcoming-group"><h3>Đang thuê</h3>${section(active,'active','Hôm nay không có máy nào đang cho thuê.')}</div>`
+        +`<div class="upcoming-group"><h3>Sắp tới</h3>${section(future,'future','Chưa có đơn nào đặt trước.')}</div>`;
+    }
     function renderRentalCalendar(){
       const container=document.getElementById('rentalCalendarList'); if(!container) return;
       const year=calendarCursor.getFullYear(), month=calendarCursor.getMonth();
       const groups=new Map();
-      allEntries.forEach(entry=>{ if(!entry.dateObj||!entry.name||entry.name==='Chưa có thông tin'||/^(Chả nhớ|Sao (?:ko|không))/i.test(entry.name)) return; const start=new Date(entry.dateObj); if(isNaN(start.getTime())) return; let end=entry.rangeEndObj?new Date(entry.rangeEndObj):null; if(!end||isNaN(end.getTime())){ const matches=[...(entry.rentalRange||'').matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/g)]; if(matches.length>1){ let endYear=parseInt(matches[matches.length-1][3],10); if(endYear<100) endYear+=2000; end=new Date(endYear,parseInt(matches[matches.length-1][2],10)-1,parseInt(matches[matches.length-1][1],10)); } } if(!end||isNaN(end.getTime())||end<start) end=new Date(start); const cursor=new Date(start.getFullYear(),start.getMonth(),start.getDate()); const last=new Date(end.getFullYear(),end.getMonth(),end.getDate()); const first=new Date(cursor); let safety=0; while(cursor<=last&&safety<366){ const key=`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`; if(!groups.has(key)) groups.set(key,[]); groups.get(key).push({entry,isStart:cursor.getTime()===first.getTime(),isEnd:cursor.getTime()===last.getTime()}); cursor.setDate(cursor.getDate()+1); safety++; } });
+      allEntries.forEach(entry=>{ if(!entry.name||entry.name==='Chưa có thông tin'||/^(Chả nhớ|Sao (?:ko|không))/i.test(entry.name)) return; const range=entryDateRange(entry); if(!range) return; const cursor=new Date(range.start); const last=range.end; const first=new Date(cursor); let safety=0; while(cursor<=last&&safety<366){ const key=`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`; if(!groups.has(key)) groups.set(key,[]); groups.get(key).push({entry,isStart:cursor.getTime()===first.getTime(),isEnd:cursor.getTime()===last.getTime()}); cursor.setDate(cursor.getDate()+1); safety++; } });
       const firstDay=new Date(year,month,1).getDay();
       const daysInMonth=new Date(year,month+1,0).getDate();
       const daysInPreviousMonth=new Date(year,month,0).getDate();
@@ -642,10 +714,11 @@
       renderPage(currentPage);
     }
     function switchDashboardView(view){
-      const views={overview:['overview','schedule'], 'rental-calendar':['rental-calendar'], revenue:['revenue'], devices:['devices']};
-      ['overview','schedule','rental-calendar','revenue','devices'].forEach(id=>document.getElementById(id)?.classList.toggle('dashboard-view-hidden',!(views[view]||views.overview).includes(id)));
+      const views={overview:['overview','schedule'], upcoming:['upcoming'], 'rental-calendar':['rental-calendar'], revenue:['revenue'], devices:['devices']};
+      ['overview','schedule','upcoming','rental-calendar','revenue','devices'].forEach(id=>document.getElementById(id)?.classList.toggle('dashboard-view-hidden',!(views[view]||views.overview).includes(id)));
       document.querySelectorAll('.menu-item[data-view]').forEach(item=>item.classList.toggle('active',item.dataset.view===view));
       if(view==='revenue') renderRevenueReport();
+      if(view==='upcoming') renderUpcoming();
       window.scrollTo({top:0,left:0,behavior:'auto'});
     }
     function inputCell(field,value,type='text'){

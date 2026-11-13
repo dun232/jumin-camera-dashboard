@@ -957,3 +957,80 @@ td {
   /* Huy hiệu số thiết bị online: nhỏ lại để bớt che nội dung */
   .online-device-count { right: 10px; bottom: 10px; padding: 6px 10px; font-size: 0.72rem; }
 }
+
+/* Trang "Đang & sắp thuê" */
+.upcoming-summary { margin: 0; color: #7d3851; font-weight: 700; }
+.upcoming-group { margin-bottom: 26px; }
+.upcoming-group:last-child { margin-bottom: 0; }
+.upcoming-group h3 {
+  margin: 0 0 12px;
+  color: #9b1c48;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.upcoming-list { display: block; }
+.upcoming-card {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(216, 128, 165, 0.3);
+  border-left: 5px solid var(--device-line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+}
+.upcoming-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.upcoming-card h4 { margin: 0; color: #5d0f37; font-size: 1.02rem; }
+.upcoming-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+  color: #7d3851;
+  font-size: 0.9rem;
+}
+.upcoming-timing {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--device-tint);
+  color: var(--device-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.upcoming-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+}
+.upcoming-facts div { display: flex; gap: 8px; align-items: baseline; }
+.upcoming-facts dt { color: #a56a82; font-size: 0.78rem; font-weight: 700; }
+.upcoming-facts dd { margin: 0; color: #4b2238; font-size: 0.88rem; overflow-wrap: anywhere; }
+.upcoming-facts a { color: #b52f6b; font-weight: 700; }
+.upcoming-note {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(216, 128, 165, 0.45);
+  color: #6b4557;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.upcoming-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed rgba(216, 128, 165, 0.5);
+  border-radius: 14px;
+  color: #8a6676;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .upcoming-summary { font-size: 0.86rem; }
+  .upcoming-card { padding: 12px 13px; border-radius: 14px; }
+  .upcoming-facts { grid-template-columns: 1fr; }
+}
