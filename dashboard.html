@@ -594,14 +594,16 @@
     const DAY_MS=24*60*60*1000;
     function dayDiff(from,to){ return Math.round((to-from)/DAY_MS); }
     function formatDayMonth(date){ return `${date.getDate()}/${date.getMonth()+1}`; }
-    // Trang "Đang & sắp thuê": chỉ các đơn còn liên quan từ hôm nay trở đi.
-    // Đơn đã trả xong và đơn đã hủy không hiện ở đây.
+    // Trang "Lịch hiện tại": chỉ các đơn còn phải theo dõi từ hôm nay trở đi.
+    // Đơn đã kết thúc theo ngày, đơn đánh dấu Hoàn thành và đơn hủy đều ẩn đi.
+    // Bắt cả "hủy" lẫn "huỷ" vì trạng thái trong Sheet được nhập tay.
+    const CLOSED_STATUS=/h[uủ][yỷ]|ho[àa]n\s*th[àa]nh/i;
     function renderUpcoming(){
       const container=document.getElementById('upcomingList'); if(!container) return;
       const today=startOfToday();
       const active=[], future=[];
       allEntries.forEach(entry=>{
-        if(/hủy/i.test(entry.status||'')) return;
+        if(CLOSED_STATUS.test(entry.status||'')) return;
         const range=entryDateRange(entry);
         if(!range||range.end<today) return;
         (range.start<=today?active:future).push({entry,range});
