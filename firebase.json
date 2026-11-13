@@ -17,6 +17,9 @@
       "google-apps-script.gs",
       "GOOGLE-SHEETS-SYNC.md",
       "**/.*",
+      ".git/**",
+      ".firebase/**",
+      ".agents/**",
       "**/node_modules/**"
     ],
     "cleanUrls": true,
