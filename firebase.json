@@ -26,9 +26,16 @@
     "cleanUrls": true,
     "headers": [
       {
-        "source": "**/*.@(css|js|html)",
+        "comment": "cleanUrls phục vụ dashboard.html tại /dashboard, nên pattern theo đuôi file không khớp đường dẫn thật",
+        "source": "**",
         "headers": [
           { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "**/*.@(png|jpg|jpeg|webp|svg|ico)",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=86400" }
         ]
       }
     ]
