@@ -69,7 +69,11 @@
       <section id="schedule" class="panel">
         <div class="panel-header">
           <h2>Lịch thuê thực tế</h2>
-          <button id="addScheduleBtn" class="schedule-add-btn" type="button">+ Thêm lịch thuê</button>
+          <div class="schedule-header-actions">
+            <span id="sheetSyncStatus" class="sheet-sync-status" role="status" aria-live="polite">Chưa lưu vào Trang tính</span>
+            <button id="syncSheetBtn" class="schedule-sync-btn" type="button">Lưu vào Trang tính</button>
+            <button id="addScheduleBtn" class="schedule-add-btn" type="button">+ Thêm lịch thuê</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table id="scheduleTable">
@@ -77,6 +81,7 @@
               <tr>
                 <th>Thời gian thuê</th>
                 <th>Khách hàng</th>
+                <th>Thiết bị</th>
                 <th>Số điện thoại</th>
                 <th>Giá thuê</th>
                 <th>Trạng thái</th>
@@ -86,7 +91,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="8">Đang tải dữ liệu...</td></tr>
+              <tr><td colspan="9">Đang tải dữ liệu...</td></tr>
             </tbody>
           </table>
         </div>
@@ -112,14 +117,20 @@
             <input id="revenueWeekValue" class="schedule-input" type="date">
             <input id="revenueMonthValue" class="schedule-input" type="month" hidden>
             <input id="revenueYearValue" class="schedule-input" type="number" min="2020" max="2100" step="1" hidden>
+            <!-- Các lựa chọn thiết bị được sinh từ DEVICES khi dashboard khởi động -->
+            <select id="revenueDeviceFilter" class="schedule-input">
+              <option value="all">Tất cả thiết bị</option>
+            </select>
           </div>
         </div>
-        <div class="cards-grid revenue-summary">
-          <article class="info-card card-quaternary"><p>Tổng doanh thu</p><h2 id="filteredRevenueTotal">₫ 0</h2></article>
-          <article class="info-card card-secondary"><p>Số đơn</p><h2 id="filteredRevenueOrders">0</h2></article>
-          <article class="info-card card-tertiary"><p>Trung bình / đơn</p><h2 id="filteredRevenueAverage">₫ 0</h2></article>
+        <div class="cards-grid revenue-summary revenue-by-device">
+          <!-- Các thẻ thiết bị được sinh từ DEVICES khi dashboard khởi động -->
         </div>
-        <div class="table-wrap"><table class="revenue-table"><thead><tr><th>Ngày thuê</th><th>Khách hàng</th><th>Giá thuê</th><th>Trạng thái</th></tr></thead><tbody id="revenueTableBody"></tbody></table></div>
+        <div class="cards-grid revenue-summary revenue-totals">
+          <article class="info-card card-quaternary"><p>Doanh thu đang lọc</p><h2 id="filteredRevenueTotal">₫ 0</h2></article>
+          <article class="info-card card-secondary"><p>Số đơn đang lọc</p><h2 id="filteredRevenueOrders">0</h2></article>
+        </div>
+        <div class="table-wrap"><table class="revenue-table"><thead><tr><th>Ngày thuê</th><th>Khách hàng</th><th>Thiết bị</th><th>Giá thuê</th><th>Trạng thái</th></tr></thead><tbody id="revenueTableBody"></tbody></table></div>
       </section>
       <section id="devices" class="panel dashboard-view-hidden">
         <div class="panel-header">
@@ -139,8 +150,20 @@
     </main>
   </div>
   </div>
+  <div id="calendarEditor" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="calendarEditorTitle">
+      <h3 id="calendarEditorTitle">Khách trong ngày</h3>
+      <p class="modal-hint">Một khách có thể thuê nhiều máy cùng lúc — tick tất cả máy khách đó thuê. Bỏ tick là xoá máy đó khỏi đơn.</p>
+      <div id="calendarEditorRows"></div>
+      <button id="calendarEditorAdd" class="schedule-sync-btn" type="button">+ Thêm khách</button>
+      <div class="modal-actions">
+        <button id="calendarEditorCancel" class="schedule-sync-btn" type="button">Hủy</button>
+        <button id="calendarEditorSave" class="schedule-add-btn" type="button">Lưu</button>
+      </div>
+    </div>
+  </div>
   <div id="onlineDeviceCount" class="online-device-count" aria-live="polite">● 0 thiết bị đang truy cập</div>
-  <script src="script.js?v=2"></script>
+  <script src="script.js"></script>
   <script>
   (function(){
     let allEntries = [];
@@ -150,7 +173,7 @@
     let calendarCursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const ITEMS_PER_PAGE = 10;
     const STORAGE_KEY = 'jumin-camera-rental-schedule-v4';
-    const GOOGLE_SHEET_SYNC_URL = 'https://script.google.com/macros/s/AKfycbwaA9afaeY6DrAdkAB8Z8XxtXsoZYZhKXgt2lJjCeZJiyC_Gb2g-gRSzeeUh1ztODnT/exec';
+    const GOOGLE_SHEET_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyeopTJnPY4DTbcALFYkVgPBvxfPzKf6s-R4ma25hvMLYHVKzom22xXJhhSvrSVrnoE/exec';
     const ALLOWED_EMAILS = ['thangvn6@jumin.local'];
     const isAllowedEmail = email => ALLOWED_EMAILS.includes((email || '').toLowerCase());
     const AUTH_LAST_ACTIVE_KEY = 'jumin-camera-auth-last-active';
@@ -158,6 +181,8 @@
     const sessionExpired = () => { const last=Number(localStorage.getItem(AUTH_LAST_ACTIVE_KEY)); return last>0 && Date.now()-last>AUTH_IDLE_LIMIT; };
     const markAuthActivity = () => localStorage.setItem(AUTH_LAST_ACTIVE_KEY,String(Date.now()));
     let sheetSyncTimer = null;
+    let sheetWriteInProgress = false;
+    let sheetWriteQueued = false;
     let sheetPollingStarted = false;
     let authActivityStarted = false;
     let scheduleRealtimeStarted = false;
@@ -196,7 +221,7 @@
       scheduleRealtimeStarted=true;
       firebase.database().ref('scheduleEntries').on('value',snapshot=>{
         if(!snapshot.exists()||editingId) return;
-        allEntries=Object.values(snapshot.val()||{});
+        allEntries=Object.values(snapshot.val()||{}).map(entryWithDeviceDefault);
         localStorage.setItem(STORAGE_KEY,JSON.stringify(allEntries));
         updateRevenue();
         renderPage(currentPage);
@@ -270,7 +295,7 @@
         if (first==='Họ và Tên'){ stepRows.name=rows[i]; stepRows.phone=rows[i+1]||[]; stepRows.time=rows[i+2]||[]; stepRows.price=rows[i+3]||[]; stepRows.status=rows[i+4]||[]; stepRows.note=rows[i+5]||[]; sections.push({month,dateRow,...stepRows}); }
       }
       const entries=[]; const today=new Date();
-      sections.forEach(sec=>{ const {month,dateRow,name,phone,time,price,status,note}=sec; const columnCount=Math.max(name.length,phone.length,time.length,price.length,status.length,note.length,dateRow?dateRow.length:0); for(let col=1;col<columnCount;col++){ const rawCell=name[col]||''; const raw=normalizeText(rawCell); const timeVal=normalizeText(time[col]); const priceVal=normalizeText(price[col]); if(!raw && !timeVal && !priceVal) continue; const nameLines=rawCell.split(/\r?\n/).map(line=>line.trim()).filter(Boolean); let firstNameLine=nameLines[0]||''; if(/^Khách VIP/i.test(firstNameLine)&&nameLines[1]) firstNameLine=nameLines[1]; let nameVal=normalizeText(firstNameLine)||'Chưa có thông tin'; let phoneVal=normalizeText(phone[col]); if(!phoneVal && raw){ const phoneMatch=raw.match(/(\d{9,12})/); if(phoneMatch) phoneVal=phoneMatch[1]; } let dateVal=dateRow?normalizeText(dateRow[col]):''; if(!dateVal&&dateRow){ for(let offset=1;offset<=2&&!dateVal;offset++) dateVal=normalizeText(dateRow[col-offset]); for(let offset=1;offset<=2&&!dateVal;offset++) dateVal=normalizeText(dateRow[col+offset]); } const entry={ month, date:dateVal, name:nameVal, phone:phoneVal, time:timeVal, price:priceVal, status:normalizeText(status[col]), note:normalizeText(note[col]) };
+      sections.forEach(sec=>{ const {month,dateRow,name,phone,time,price,status,note}=sec; const columnCount=Math.max(name.length,phone.length,time.length,price.length,status.length,note.length,dateRow?dateRow.length:0); for(let col=1;col<columnCount;col++){ const rawCell=name[col]||''; const raw=normalizeText(rawCell); const timeVal=normalizeText(time[col]); const priceVal=normalizeText(price[col]); if(!raw && !timeVal && !priceVal) continue; const nameLines=rawCell.split(/\r?\n/).map(line=>line.trim()).filter(Boolean); let firstNameLine=nameLines[0]||''; if(/^Khách VIP/i.test(firstNameLine)&&nameLines[1]) firstNameLine=nameLines[1]; let nameVal=normalizeText(firstNameLine)||'Chưa có thông tin'; let phoneVal=normalizeText(phone[col]); if(!phoneVal && raw){ const phoneMatch=raw.match(/(\d{9,12})/); if(phoneMatch) phoneVal=phoneMatch[1]; } let dateVal=dateRow?normalizeText(dateRow[col]):''; if(!dateVal&&dateRow){ for(let offset=1;offset<=2&&!dateVal;offset++) dateVal=normalizeText(dateRow[col-offset]); for(let offset=1;offset<=2&&!dateVal;offset++) dateVal=normalizeText(dateRow[col+offset]); } const entry={ month, date:dateVal, name:nameVal, device:DEFAULT_DEVICE, phone:phoneVal, time:timeVal, price:priceVal, status:normalizeText(status[col]), note:normalizeText(note[col]) };
         let day=null, m=null; const dt=entry.date||''; const dm=dt.match(/(\d{1,2})\s*\/\s*(\d{1,2})/); if(dm){ day=parseInt(dm[1],10); m=parseInt(dm[2],10); } else { const dOnly=dt.match(/(\d{1,2})/); if(dOnly) day=parseInt(dOnly[1],10); const mh=(entry.month||'').match(/Tháng\s*(\d{1,2})/); if(mh) m=parseInt(mh[1],10); }
         if(day && m){ const candidates=[today.getFullYear()-1,today.getFullYear(),today.getFullYear()+1].map(y=>new Date(y,m-1,day)); candidates.sort((a,b)=>Math.abs(a-today)-Math.abs(b-today)); entry.dateObj=candidates[0]; entry.dateDiff=Math.abs(entry.dateObj-today); } else { entry.dateObj=null; entry.dateDiff=Number.MAX_SAFE_INTEGER; }
         const rangeFrom = entry.dateObj;
@@ -324,11 +349,46 @@
       const start=syncDateValue(entry.startDate), end=syncDateValue(entry.endDate);
       const toLocalDate=value=>{ if(!value) return null; const [year,month,day]=value.split('-').map(Number); return new Date(year,month-1,day); };
       const dateObj=toLocalDate(start), rangeEndObj=toLocalDate(end);
-      return {...entry,startDate:undefined,endDate:undefined,dateObj,rangeEndObj,date:start?start.split('-').reverse().slice(0,2).join('/'):'',rentalRange:start?formatRentalDateTime(start,end,entry.rentalStartTime||'',entry.rentalEndTime||''):'',dateDiff:dateObj?Math.abs(dateObj-new Date()):Number.MAX_SAFE_INTEGER};
+      return {...entry,device:normalizeDevice(entry.device),startDate:undefined,endDate:undefined,dateObj,rangeEndObj,date:start?start.split('-').reverse().slice(0,2).join('/'):'',rentalRange:start?formatRentalDateTime(start,end,entry.rentalStartTime||'',entry.rentalEndTime||''):'',dateDiff:dateObj?Math.abs(dateObj-new Date()):Number.MAX_SAFE_INTEGER};
+    }
+    // Nguồn duy nhất cho danh sách thiết bị cho thuê.
+    // Thêm máy mới = thêm một dòng ở đây + một dòng .device-<variant> trong styles.css.
+    // Bộ lọc doanh thu, thẻ doanh thu, badge, ô lịch và select đều sinh ra từ bảng này.
+    const DEVICES=[
+      {name:'Canon R50',     variant:'canon',  color:'màu hồng',    alias:/canon|r50/i},
+      {name:'Fuji XS10',     variant:'fuji',   color:'màu xanh',    alias:/fuji|x-?s\s?10/i},
+      {name:'DJI Pocket 4',  variant:'pocket', color:'màu xanh lá', alias:/pocket/i},
+      {name:'DJI Osmo Nano', variant:'nano',   color:'màu cam',     alias:/nano/i}
+    ];
+    const DEVICE_NAMES=DEVICES.map(device=>device.name);
+    const DEFAULT_DEVICE=DEVICES[0].name;
+    function deviceRecord(value){
+      const raw=String(value||'').trim();
+      return DEVICES.find(device=>device.name.toLowerCase()===raw.toLowerCase())
+        ||DEVICES.find(device=>device.alias.test(raw))
+        ||DEVICES[0];
+    }
+    function normalizeDevice(value){ return deviceRecord(value).name; }
+    function deviceVariant(value){ return deviceRecord(value).variant; }
+    function deviceOptions(selected){ return DEVICE_NAMES.map(name=>`<option value="${escapeHTML(name)}" ${name===selected?'selected':''}>${escapeHTML(name)}</option>`).join(''); }
+    // Dựng bộ lọc và các thẻ doanh thu theo thiết bị từ DEVICES, để danh sách máy
+    // chỉ tồn tại ở một nơi thay vì phải trùng khớp bằng tay với markup.
+    function renderDeviceChrome(){
+      const filter=document.getElementById('revenueDeviceFilter');
+      if(filter){
+        const current=filter.value||'all';
+        filter.innerHTML=`<option value="all">Tất cả thiết bị</option>${deviceOptions(current)}`;
+        filter.value=DEVICE_NAMES.includes(current)?current:'all';
+      }
+      const grid=document.querySelector('.revenue-by-device');
+      if(grid) grid.innerHTML=DEVICES.map(device=>`<article class="info-card revenue-device-card device-${device.variant}"><p>${escapeHTML(device.name)}</p><h2 id="${device.variant}RevenueTotal">₫ 0</h2><small id="${device.variant}RevenueOrders">0 đơn</small></article>`).join('');
+    }
+    function entryWithDeviceDefault(entry){
+      return {...entry,device:normalizeDevice(entry?.device)};
     }
     function entryForSheet(entry){
       const values=rentalDateTimeValues(entry);
-      return {id:entry.id,startDate:values.start,endDate:values.end,rentalStartTime:values.startTime,rentalEndTime:values.endTime,name:entry.name||'',phone:entry.phone||'',price:entry.price||'',status:entry.status||'',note:entry.note||'',socialContact:entry.socialContact||''};
+      return {id:entry.id,startDate:values.start,endDate:values.end,rentalStartTime:values.startTime,rentalEndTime:values.endTime,name:entry.name||'',device:normalizeDevice(entry.device),phone:entry.phone||'',price:entry.price||'',status:entry.status||'',note:entry.note||'',socialContact:entry.socialContact||''};
     }
     async function sheetSyncRequest(action,entries){
       const user=firebase.auth().currentUser;
@@ -347,10 +407,68 @@
       await fetch(GOOGLE_SHEET_SYNC_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,idToken,entries})});
       return {ok:true};
     }
+    function setSheetSyncStatus(state,message){
+      const status=document.getElementById('sheetSyncStatus');
+      if(!status) return;
+      status.dataset.state=state;
+      status.textContent=message;
+    }
+    function normalizedSheetEntry(entry){
+      const normalized=Object.prototype.hasOwnProperty.call(entry,'startDate')
+        ? {id:entry.id,startDate:entry.startDate,endDate:entry.endDate,rentalStartTime:entry.rentalStartTime,rentalEndTime:entry.rentalEndTime,name:entry.name,device:normalizeDevice(entry.device),phone:entry.phone,price:entry.price,status:entry.status,note:entry.note,socialContact:entry.socialContact}
+        : entryForSheet(entry);
+      return Object.fromEntries(Object.entries(normalized).map(([key,value])=>{
+        const text=String(value??'').trim();
+        if(key==='startDate'||key==='endDate') return [key,syncDateValue(text)];
+        if(key==='phone') return [key,text.replace(/\D/g,'').replace(/^0+/, '')];
+        if(key==='price') return [key,text.replace(/\D/g,'')];
+        if(key==='status') return [key,text.toLocaleLowerCase('vi-VN')];
+        return [key,text];
+      }));
+    }
+    function sameSheetEntries(expected,actual){
+      if(expected.length!==actual.length) return false;
+      const actualById=new Map(actual.map(entry=>[String(entry.id||''),normalizedSheetEntry(entry)]));
+      return expected.every(entry=>{
+        const normalized=normalizedSheetEntry(entry);
+        const saved=actualById.get(normalized.id);
+        return saved&&Object.keys(normalized).every(key=>normalized[key]===saved[key]);
+      });
+    }
+    async function confirmSheetWrite(entries){
+      for(const delay of [500,1000,1500]){
+        await new Promise(resolve=>setTimeout(resolve,delay));
+        const confirmation=await sheetSyncRequest('read');
+        if(confirmation&&Array.isArray(confirmation.entries)&&sameSheetEntries(entries,confirmation.entries)) return true;
+      }
+      return false;
+    }
+    async function syncEntriesToSheet(){
+      if(sheetWriteInProgress){ sheetWriteQueued=true; return false; }
+      sheetWriteInProgress=true;
+      const entries=allEntries.map(entryForSheet);
+      setSheetSyncStatus('saving','Đang lưu vào Trang tính…');
+      try{
+        await sheetSyncRequest('write',entries);
+        if(!await confirmSheetWrite(entries)){
+          throw new Error('Dữ liệu đọc lại chưa khớp với dữ liệu vừa lưu');
+        }
+        setSheetSyncStatus('saved',`Đã lưu ${entries.length} lịch lúc ${new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`);
+        return true;
+      }catch(error){
+        console.error('Google Sheet sync:',error);
+        setSheetSyncStatus('error','Chưa lưu được — bấm để thử lại');
+        throw error;
+      }finally{
+        sheetWriteInProgress=false;
+        if(sheetWriteQueued){ sheetWriteQueued=false; queueSheetSync(); }
+      }
+    }
     function queueSheetSync(){
       if(!firebase.auth().currentUser) return;
       clearTimeout(sheetSyncTimer);
-      sheetSyncTimer=setTimeout(()=>sheetSyncRequest('write',allEntries.map(entryForSheet)).catch(error=>console.error('Google Sheet sync:',error)),600);
+      setSheetSyncStatus('pending','Có thay đổi chưa lưu…');
+      sheetSyncTimer=setTimeout(()=>syncEntriesToSheet().catch(()=>{}),600);
     }
     async function refreshFromSheet(){
       if(editingId) return false;
@@ -394,6 +512,7 @@
       const weekInput=document.getElementById('revenueWeekValue');
       const monthInput=document.getElementById('revenueMonthValue');
       const yearInput=document.getElementById('revenueYearValue');
+      const deviceFilter=document.getElementById('revenueDeviceFilter')?.value||'all';
       if(!weekInput.value) weekInput.value=new Date().toISOString().slice(0,10);
       if(!monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
       if(!yearInput.value) yearInput.value=new Date().getFullYear();
@@ -405,15 +524,26 @@
       }else if(type==='month'){
         const [year,month]=monthInput.value.split('-').map(Number); from=new Date(year,month-1,1); to=new Date(year,month,1); label='tháng';
       }else{ const year=Number(yearInput.value); from=new Date(year,0,1); to=new Date(year+1,0,1); label='năm'; }
-      const entries=allEntries.filter(entry=>{
+      const periodEntries=allEntries.filter(entry=>{
         const date=entryRevenueDate(entry); const cancelled=/hủy/i.test(entry.status||'');
         return date&&!cancelled&&date>=from&&date<to;
       });
-      const total=entries.reduce((sum,entry)=>sum+(Number((entry.price||'').replace(/[^0-9]/g,''))||0),0);
+      const priceOf=entry=>Number((entry.price||'').replace(/[^0-9]/g,''))||0;
+      const deviceGroups=new Map(DEVICE_NAMES.map(name=>[name,[]]));
+      periodEntries.forEach(entry=>deviceGroups.get(normalizeDevice(entry.device)).push(entry));
+      DEVICES.forEach(device=>{
+        const group=deviceGroups.get(device.name);
+        const total=document.getElementById(`${device.variant}RevenueTotal`);
+        const orders=document.getElementById(`${device.variant}RevenueOrders`);
+        if(!total||!orders) return;
+        total.textContent=formatCurrency(group.reduce((sum,entry)=>sum+priceOf(entry),0));
+        orders.textContent=`${group.length.toLocaleString('vi-VN')} đơn`;
+      });
+      const entries=deviceFilter==='all'?periodEntries:deviceGroups.get(normalizeDevice(deviceFilter));
+      const total=entries.reduce((sum,entry)=>sum+priceOf(entry),0);
       document.getElementById('filteredRevenueTotal').textContent=formatCurrency(total);
       document.getElementById('filteredRevenueOrders').textContent=entries.length.toLocaleString('vi-VN');
-      document.getElementById('filteredRevenueAverage').textContent=formatCurrency(entries.length?total/entries.length:0);
-      tbody.innerHTML=entries.length?entries.sort((a,b)=>entryRevenueDate(b)-entryRevenueDate(a)).map(entry=>`<tr><td>${entryRevenueDate(entry).toLocaleDateString('vi-VN')}</td><td>${escapeHTML(entry.name||'')}</td><td>${escapeHTML(entry.price||'')}</td><td>${escapeHTML(entry.status||'')}</td></tr>`).join(''):`<tr><td colspan="4">Không có doanh thu trong ${label} đã chọn.</td></tr>`;
+      tbody.innerHTML=entries.length?entries.sort((a,b)=>entryRevenueDate(b)-entryRevenueDate(a)).map(entry=>{ const record=deviceRecord(entry.device); const device=record.name; const deviceClass=`device-${record.variant}`; return `<tr><td data-label="Ngày thuê">${entryRevenueDate(entry).toLocaleDateString('vi-VN')}</td><td data-label="Khách hàng">${escapeHTML(entry.name||'')}</td><td data-label="Thiết bị"><span class="revenue-device-badge ${deviceClass}">${device}</span></td><td data-label="Giá thuê">${escapeHTML(entry.price||'')}</td><td data-label="Trạng thái">${escapeHTML(entry.status||'')}</td></tr>`; }).join(''):`<tr><td colspan="5">Không có doanh thu trong ${label} và thiết bị đã chọn.</td></tr>`;
     }
     function renderRentalCalendar(){
       const container=document.getElementById('rentalCalendarList'); if(!container) return;
@@ -425,11 +555,79 @@
       const daysInPreviousMonth=new Date(year,month,0).getDate();
       const today=new Date();
       const cells=[];
-      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${entries.map(entry=>`<span title="${escapeHTML(entry.name||'Chưa có thông tin')}">${escapeHTML(entry.name||'Chưa có thông tin')}</span>`).join('')}</div></div>`); }
+      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const visibleEntries=entries; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${visibleEntries.map(entry=>{ const record=deviceRecord(entry.device); const device=record.name; const deviceClass=`device-${record.variant}`; return `<span class="calendar-customer ${deviceClass}" title="${escapeHTML((entry.name||'Chưa có thông tin')+' — '+device)}"><strong>${escapeHTML(entry.name||'Chưa có thông tin')}</strong><small>${device}</small></span>`; }).join('')}</div></div>`); }
       container.innerHTML=`<div class="calendar-toolbar"><button id="calendarPrevious" type="button" aria-label="Tháng trước">‹</button><h3>Tháng ${month+1} / ${year}</h3><button id="calendarNext" type="button" aria-label="Tháng sau">›</button></div><div class="calendar-weekdays"><span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span></div><div class="calendar-grid">${cells.join('')}</div>`;
       document.getElementById('calendarPrevious')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month-1,1); renderRentalCalendar(); });
       document.getElementById('calendarNext')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month+1,1); renderRentalCalendar(); });
-      container.querySelectorAll('.calendar-day:not(.calendar-day-outside)').forEach(cell=>cell.addEventListener('click',()=>{ const [cellYear,cellMonth,cellDay]=cell.dataset.calendarDate.split('-').map(Number); const key=cell.dataset.calendarDate; const entries=groups.get(key)||[]; const currentNames=entries.map(entry=>entry.name||'Chưa có thông tin').join('\n'); const edited=prompt(`Tên khách ngày ${cellDay}/${cellMonth+1}/${cellYear}\n(Mỗi dòng một khách)`,currentNames); if(edited===null) return; const names=edited.split(/\r?\n/).map(name=>name.trim()).filter(Boolean); names.forEach((name,index)=>{ if(entries[index]) entries[index].name=name; else { const dateObj=new Date(cellYear,cellMonth,cellDay); allEntries.push({id:`manual-calendar-${Date.now()}-${index}`,month:`Tháng ${cellMonth+1}`,date:`${cellDay}/${cellMonth+1}`,name,phone:'',time:'',price:'',status:'',note:'',dateObj,dateDiff:Math.abs(dateObj-new Date()),rentalRange:`Từ ngày ${formatShortDate(dateObj)}`}); } }); for(let index=names.length;index<entries.length;index++) entries[index].name='Chưa có thông tin'; saveEntries(); renderPage(currentPage); }));
+      container.querySelectorAll('.calendar-day:not(.calendar-day-outside)').forEach(cell=>cell.addEventListener('click',()=>{
+        openCalendarEditor(cell.dataset.calendarDate,groups.get(cell.dataset.calendarDate)||[]);
+      }));
+    }
+    // Một khách có thể thuê nhiều máy cùng ngày. Mỗi máy vẫn là một dòng lịch thuê
+    // riêng (để giữ giá, trạng thái cọc và doanh thu theo từng máy), còn hộp thoại
+    // này gom các dòng cùng tên lại thành một khách để sửa cho gọn.
+    let calendarEditorContext=null;
+    function customerKey(name){ return String(name||'').trim().toLocaleLowerCase('vi-VN'); }
+    function buildCustomerRow(name,selectedDevices,groupKey){
+      const row=document.createElement('div');
+      row.className='customer-row';
+      row.dataset.groupKey=groupKey||'';
+      row.innerHTML=`<input class="schedule-input customer-name" placeholder="Tên khách" value="${escapeHTML(name)}"><button type="button" class="remove-customer icon-button" title="Xóa khách này" aria-label="Xóa khách này">🗑️</button><div class="device-picker">${DEVICES.map(device=>`<label class="device-chip device-${device.variant}"><input type="checkbox" value="${escapeHTML(device.name)}"${selectedDevices.includes(device.name)?' checked':''}><span>${escapeHTML(device.name)}</span></label>`).join('')}</div>`;
+      row.querySelector('.remove-customer').addEventListener('click',()=>row.remove());
+      return row;
+    }
+    function openCalendarEditor(dateKey,dayEntries){
+      const overlay=document.getElementById('calendarEditor'); if(!overlay) return;
+      const [cellYear,cellMonth,cellDay]=dateKey.split('-').map(Number);
+      const groups=new Map();
+      dayEntries.forEach(entry=>{
+        const key=customerKey(entry.name);
+        if(!groups.has(key)) groups.set(key,{name:entry.name||'',entries:[]});
+        groups.get(key).entries.push(entry);
+      });
+      const rows=document.getElementById('calendarEditorRows');
+      rows.innerHTML='';
+      groups.forEach((group,key)=>rows.appendChild(buildCustomerRow(group.name,group.entries.map(entry=>normalizeDevice(entry.device)),key)));
+      if(!groups.size) rows.appendChild(buildCustomerRow('',[DEFAULT_DEVICE],''));
+      document.getElementById('calendarEditorTitle').textContent=`Khách ngày ${cellDay}/${cellMonth+1}/${cellYear}`;
+      calendarEditorContext={cellYear,cellMonth,cellDay,groups};
+      overlay.hidden=false;
+      rows.querySelector('.customer-name')?.focus();
+    }
+    function closeCalendarEditor(){
+      const overlay=document.getElementById('calendarEditor');
+      if(overlay) overlay.hidden=true;
+      calendarEditorContext=null;
+    }
+    function saveCalendarEditor(){
+      const context=calendarEditorContext; if(!context) return;
+      const rows=[...document.querySelectorAll('#calendarEditorRows .customer-row')].map(row=>({
+        groupKey:row.dataset.groupKey,
+        name:row.querySelector('.customer-name').value.trim(),
+        devices:[...row.querySelectorAll('input[type="checkbox"]:checked')].map(box=>box.value)
+      }));
+      const keptGroups=new Set(rows.map(row=>row.groupKey).filter(Boolean));
+      const removals=[]; const additions=[]; const renames=[];
+      context.groups.forEach((group,key)=>{ if(!keptGroups.has(key)) removals.push(...group.entries); });
+      rows.forEach(row=>{
+        const existing=context.groups.get(row.groupKey)?.entries||[];
+        if(!row.name){ removals.push(...existing); return; }
+        const wanted=new Set(row.devices.length?row.devices:[DEFAULT_DEVICE]);
+        existing.forEach(entry=>{
+          const device=normalizeDevice(entry.device);
+          if(wanted.has(device)){ wanted.delete(device); renames.push([entry,row.name]); }
+          else removals.push(entry);
+        });
+        wanted.forEach(device=>additions.push({name:row.name,device}));
+      });
+      if(removals.length&&!confirm(`Sẽ xóa ${removals.length} dòng lịch thuê:\n${removals.map(entry=>`• ${entry.name||'Chưa có thông tin'} — ${normalizeDevice(entry.device)}`).join('\n')}\n\nTiếp tục?`)) return;
+      removals.forEach(entry=>{ const index=allEntries.indexOf(entry); if(index!==-1) allEntries.splice(index,1); });
+      renames.forEach(([entry,name])=>{ entry.name=name; });
+      const dateObj=new Date(context.cellYear,context.cellMonth,context.cellDay);
+      additions.forEach((addition,offset)=>allEntries.push({id:`manual-calendar-${Date.now()}-${offset}`,month:`Tháng ${context.cellMonth+1}`,date:`${context.cellDay}/${context.cellMonth+1}`,name:addition.name,device:addition.device,phone:'',time:'',price:'',status:'',note:'',dateObj,dateDiff:Math.abs(dateObj-new Date()),rentalRange:`Từ ngày ${formatShortDate(dateObj)}`}));
+      closeCalendarEditor();
+      saveEntries();
+      renderPage(currentPage);
     }
     function switchDashboardView(view){
       const views={overview:['overview','schedule'], 'rental-calendar':['rental-calendar'], revenue:['revenue'], devices:['devices']};
@@ -482,15 +680,26 @@
       const unpaidClass=selectedStatus==='chưa cọc'?' status-unpaid':'';
       return `<select class="schedule-input status-select${unpaidClass}" ${editing?'data-field="status"':`data-status-id="${escapeHTML(e.id)}"`}>${options}</select>`;
     }
+    function deviceSelect(e,editing=false){
+      const record=deviceRecord(e.device);
+      const options=deviceOptions(record.name);
+      const colorClass=` device-${record.variant}`;
+      return `<select class="schedule-input device-select${colorClass}" ${editing?'data-field="device"':`data-device-id="${escapeHTML(e.id)}"`}>${options}</select>`;
+    }
+    // data-label cho từng ô: trên điện thoại thead bị ẩn và mỗi dòng hiện thành
+    // một thẻ, nhãn cột lấy từ thuộc tính này (xem @media trong styles.css).
+    const COLUMN_LABELS=['Thời gian thuê','Khách hàng','Thiết bị','Số điện thoại','Giá thuê','Trạng thái','Ghi chú','Mạng xã hội','Thao tác'];
+    const cell=(index,content,attributes='')=>`<td data-label="${COLUMN_LABELS[index]}"${attributes?' '+attributes:''}>${content}</td>`;
+    const editableCell=(index,field,value)=>cell(index,escapeHTML(value||''),`class="editable-cell" data-edit-target="${field}" title="Bấm để sửa"`);
     function renderEntry(e){
       if(e.id===editingId){
-        return `<tr data-id="${escapeHTML(e.id)}"><td>${rentalDateTimeCell(e)}</td><td>${inputCell('name',e.name)}</td><td>${inputCell('phone',e.phone,'tel')}</td><td>${inputCell('price',e.price)}</td><td>${statusSelect(e,true)}</td><td>${inputCell('note',e.note)}</td><td>${inputCell('socialContact',e.socialContact||'')}</td><td class="schedule-actions"><button class="save-row" type="button">Lưu</button><button class="cancel-row" type="button">Hủy</button></td></tr>`;
+        return `<tr data-id="${escapeHTML(e.id)}">${cell(0,rentalDateTimeCell(e))}${cell(1,inputCell('name',e.name))}${cell(2,deviceSelect(e,true))}${cell(3,inputCell('phone',e.phone,'tel'))}${cell(4,inputCell('price',e.price))}${cell(5,statusSelect(e,true))}${cell(6,inputCell('note',e.note))}${cell(7,inputCell('socialContact',e.socialContact||''))}${cell(8,'<button class="save-row" type="button">Lưu</button><button class="cancel-row" type="button">Hủy</button>','class="schedule-actions"')}</tr>`;
       }
-      return `<tr data-id="${escapeHTML(e.id)}"><td class="editable-cell" data-edit-target="rental-start" title="Bấm để sửa">${escapeHTML(e.rentalRange)}</td><td class="editable-cell" data-edit-target="name" title="Bấm để sửa">${escapeHTML(e.name)}</td><td class="editable-cell" data-edit-target="phone" title="Bấm để sửa">${escapeHTML(e.phone)}</td><td class="editable-cell" data-edit-target="price" title="Bấm để sửa">${escapeHTML(e.price)}</td><td>${statusSelect(e)}</td><td class="editable-cell" data-edit-target="note" title="Bấm để sửa">${escapeHTML(e.note)}</td><td class="editable-cell" data-edit-target="socialContact" title="Bấm để sửa">${escapeHTML(e.socialContact||'')}</td><td class="schedule-actions"><button class="edit-row icon-button" type="button" title="Sửa lịch thuê" aria-label="Sửa lịch thuê">✏️</button><button class="delete-row icon-button" type="button" title="Xóa lịch thuê" aria-label="Xóa lịch thuê">🗑️</button></td></tr>`;
+      return `<tr data-id="${escapeHTML(e.id)}">${editableCell(0,'rental-start',e.rentalRange)}${editableCell(1,'name',e.name)}${cell(2,deviceSelect(e))}${editableCell(3,'phone',e.phone)}${editableCell(4,'price',e.price)}${cell(5,statusSelect(e))}${editableCell(6,'note',e.note)}${editableCell(7,'socialContact',e.socialContact||'')}${cell(8,'<button class="edit-row icon-button" type="button" title="Sửa lịch thuê" aria-label="Sửa lịch thuê">✏️</button><button class="delete-row icon-button" type="button" title="Xóa lịch thuê" aria-label="Xóa lịch thuê">🗑️</button>','class="schedule-actions"')}</tr>`;
     }
     function renderPage(pageNum){
       const tbody=document.querySelector('#scheduleTable tbody'); if(!tbody) return;
-      if(!allEntries.length){ tbody.innerHTML='<tr><td colspan="8">Không có dữ liệu lịch thuê.</td></tr>'; renderPaginationControls(0); return; }
+      if(!allEntries.length){ tbody.innerHTML='<tr><td colspan="9">Không có dữ liệu lịch thuê.</td></tr>'; renderPaginationControls(0); return; }
       if(!editingId) sortEntriesByNearestDate();
       const totalPages = Math.ceil(allEntries.length / ITEMS_PER_PAGE);
       if(pageNum < 1) pageNum = 1;
@@ -505,7 +714,7 @@
     function addEntry(event){
       if(editingId) return;
       event?.stopPropagation();
-      const entry={id:`local-${Date.now()}`,rentalRange:'',name:'',phone:'',socialContact:'',price:'',status:'',note:'',dateDiff:0};
+      const entry={id:`local-${Date.now()}`,rentalRange:'',name:'',device:DEFAULT_DEVICE,phone:'',socialContact:'',price:'',status:'',note:'',dateDiff:0};
       allEntries.unshift(entry); editingId=entry.id; editBackup=null; currentPage=1; renderPage(1);
       document.querySelector('[data-rental-start]')?.focus();
     }
@@ -577,6 +786,17 @@
       }
     }
     function handleStatusChange(event){
+      const deviceSelectElement=event.target.closest('.device-select');
+      if(deviceSelectElement){
+        const activeVariant=deviceVariant(deviceSelectElement.value);
+        DEVICES.forEach(device=>deviceSelectElement.classList.toggle(`device-${device.variant}`,device.variant===activeVariant));
+      }
+      const changedDevice=event.target.closest('[data-device-id]');
+      if(changedDevice){
+        const entry=allEntries.find(item=>item.id===changedDevice.dataset.deviceId);
+        if(entry){ entry.device=changedDevice.value; saveEntries(); }
+        return;
+      }
       const changedSelect=event.target.closest('.status-select'); if(!changedSelect) return;
       changedSelect.classList.toggle('status-unpaid',changedSelect.value==='Chưa cọc');
       const select=event.target.closest('[data-status-id]'); if(!select) return;
@@ -592,23 +812,35 @@
       const nextBtn = document.createElement('button'); nextBtn.textContent = 'Tiếp →'; nextBtn.style.cssText = 'padding:8px 12px; cursor:pointer; background:#ffb6d9; border:none; border-radius:4px;'; nextBtn.addEventListener('click', ()=>{ renderPage(currentPage+1); }); nextBtn.disabled = currentPage === totalPages; nextBtn.style.opacity = currentPage === totalPages ? '0.5' : '1'; paginationDiv.appendChild(nextBtn);
     }
     function loadNow(){ const localPreview=['localhost','127.0.0.1'].includes(window.location.hostname); firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error); const startDashboard=async user=>{ if(user&&isAllowedEmail(user.email)&&sessionExpired()){ await firebase.auth().signOut(); localStorage.removeItem(AUTH_LAST_ACTIVE_KEY); user=null; } if(!user || !isAllowedEmail(user.email)){ window.location.replace('/'); return; } if(!document.getElementById('scheduleTable')){ window.location.reload(); return; } document.body.style.visibility='visible'; markAuthActivity(); startAuthActivityTracking(); startOnlinePresence(user); startScheduleRealtimeSync();
+      renderDeviceChrome();
+      document.getElementById('calendarEditorAdd')?.addEventListener('click',()=>{
+        const rows=document.getElementById('calendarEditorRows');
+        const row=buildCustomerRow('',[DEFAULT_DEVICE],'');
+        rows.appendChild(row);
+        row.querySelector('.customer-name').focus();
+      });
+      document.getElementById('calendarEditorCancel')?.addEventListener('click',closeCalendarEditor);
+      document.getElementById('calendarEditorSave')?.addEventListener('click',saveCalendarEditor);
+      document.getElementById('calendarEditor')?.addEventListener('click',event=>{ if(event.target.id==='calendarEditor') closeCalendarEditor(); });
+      document.addEventListener('keydown',event=>{ if(event.key==='Escape'&&!document.getElementById('calendarEditor')?.hidden) closeCalendarEditor(); });
       document.getElementById('addScheduleBtn')?.addEventListener('click',addEntry);
+      document.getElementById('syncSheetBtn')?.addEventListener('click',()=>syncEntriesToSheet().catch(error=>alert(`Không thể lưu vào Trang tính: ${error.message}`)));
       document.querySelector('#scheduleTable tbody')?.addEventListener('click',handleTableClick);
       document.querySelector('#scheduleTable tbody')?.addEventListener('change',handleStatusChange);
       document.addEventListener('click',handleOutsideEditClick);
       document.querySelectorAll('.menu-item[data-view]').forEach(item=>item.addEventListener('click',event=>{ event.preventDefault(); switchDashboardView(item.dataset.view); }));
-      ['revenuePeriodType','revenueWeekValue','revenueMonthValue','revenueYearValue'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderRevenueReport));
+      ['revenuePeriodType','revenueWeekValue','revenueMonthValue','revenueYearValue','revenueDeviceFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderRevenueReport));
       try{
         const scheduleSnapshot=await firebase.database().ref('scheduleEntries').once('value');
         if(scheduleSnapshot.exists()){
-          allEntries=Object.values(scheduleSnapshot.val()||{});
+          allEntries=Object.values(scheduleSnapshot.val()||{}).map(entryWithDeviceDefault);
           localStorage.setItem(STORAGE_KEY,JSON.stringify(allEntries));
           updateRevenue(); renderPage(1); return;
         }
       }catch(error){ console.error('Firebase schedule load:',error); }
       const saved=localStorage.getItem(STORAGE_KEY);
-      if(saved){ try{ allEntries=JSON.parse(saved); let anonymousEntry=allEntries.find(e=>e.id==='manual-anonymous-150000'||e.id==='manual-anonymous-50000'); if(!anonymousEntry){ anonymousEntry=allEntries.find(e=>['50000','150000'].includes((e.price||'').replace(/[^0-9]/g,'')) && (!e.phone && !e.time && !e.note) && (!e.name || e.name==='Chưa có thông tin')); } if(anonymousEntry){ anonymousEntry.id='manual-anonymous-150000'; anonymousEntry.price='150.000 đ'; }else{ allEntries.push({id:'manual-anonymous-150000',month:'Tháng chưa rõ',date:'',name:'Chưa có thông tin',phone:'',time:'',price:'150.000 đ',status:'',note:'',rentalRange:'',dateObj:null,dateDiff:Number.MAX_SAFE_INTEGER}); } saveEntries(); renderPage(1); return; }catch(error){ localStorage.removeItem(STORAGE_KEY); } }
-      try{ let t; if(localPreview){ const response=await fetch(`sheet.csv?v=${Date.now()}`,{cache:'no-store'}); if(!response.ok) throw new Error(`HTTP ${response.status}`); t=await response.text(); }else{ const snapshot=await firebase.database().ref('privateSheet/sheetCsv').once('value'); t=snapshot.val(); } if(!t) throw new Error('Không có dữ liệu'); allEntries=buildEntries(parseCSV(t)); saveEntries(); renderPage(1); }catch(e){ console.error(e); const tb=document.querySelector('#scheduleTable tbody'); if(tb) tb.innerHTML='<tr><td colspan="8">Không thể đọc dữ liệu.</td></tr>'; }
+      if(saved){ try{ allEntries=JSON.parse(saved).map(entryWithDeviceDefault); let anonymousEntry=allEntries.find(e=>e.id==='manual-anonymous-150000'||e.id==='manual-anonymous-50000'); if(!anonymousEntry){ anonymousEntry=allEntries.find(e=>['50000','150000'].includes((e.price||'').replace(/[^0-9]/g,'')) && (!e.phone && !e.time && !e.note) && (!e.name || e.name==='Chưa có thông tin')); } if(anonymousEntry){ anonymousEntry.id='manual-anonymous-150000'; anonymousEntry.price='150.000 đ'; }else{ allEntries.push({id:'manual-anonymous-150000',month:'Tháng chưa rõ',date:'',name:'Chưa có thông tin',device:DEFAULT_DEVICE,phone:'',time:'',price:'150.000 đ',status:'',note:'',rentalRange:'',dateObj:null,dateDiff:Number.MAX_SAFE_INTEGER}); } saveEntries(); renderPage(1); return; }catch(error){ localStorage.removeItem(STORAGE_KEY); } }
+      try{ let t; if(localPreview){ const response=await fetch(`sheet.csv?v=${Date.now()}`,{cache:'no-store'}); if(!response.ok) throw new Error(`HTTP ${response.status}`); t=await response.text(); }else{ const snapshot=await firebase.database().ref('privateSheet/sheetCsv').once('value'); t=snapshot.val(); } if(!t) throw new Error('Không có dữ liệu'); allEntries=buildEntries(parseCSV(t)); saveEntries(); renderPage(1); }catch(e){ console.error(e); const tb=document.querySelector('#scheduleTable tbody'); if(tb) tb.innerHTML='<tr><td colspan="9">Không thể đọc dữ liệu.</td></tr>'; }
     }; firebase.auth().onAuthStateChanged(startDashboard); }
     window.addEventListener('DOMContentLoaded', loadNow);
   })();

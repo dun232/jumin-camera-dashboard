@@ -7,6 +7,11 @@
 * {
   box-sizing: border-box;
 }
+/* Phải đứng trên mọi rule đặt display, nếu không thuộc tính hidden bị ghi đè
+   và phần tử vẫn hiện (ví dụ .modal-overlay { display: flex }). */
+[hidden] {
+  display: none !important;
+}
 html, body {
   margin: 0;
   min-height: 100%;
@@ -213,14 +218,34 @@ input {
 }
 .revenue-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .revenue-filters .schedule-input { width: auto; min-width: 145px; }
-.revenue-summary { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
-.revenue-summary .info-card h2 { margin: 8px 0 0; }
+.cards-grid.revenue-summary { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.cards-grid.revenue-by-device { margin-bottom: 14px; }
+.cards-grid.revenue-totals { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.revenue-summary .info-card { padding: 18px 16px; }
+.revenue-summary .info-card h2 { margin: 8px 0 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+/* Bảng màu theo thiết bị. Thêm thiết bị mới = thêm một dòng ở đây,
+   mọi nơi hiển thị (thẻ doanh thu, badge, ô lịch, select) tự lấy theo. */
+.device-canon  { --device-tint: #ffe0ec; --device-line: #f08ab2; --device-ink: #7d2145; --device-solid: #ff8fc4; --device-solid-line: #d63384; --device-solid-ink: #59112f; --device-gradient: linear-gradient(135deg, #fff0f7, #ffc6df); }
+.device-fuji   { --device-tint: #dbeafe; --device-line: #60a5fa; --device-ink: #174ea6; --device-solid: #78b7ff; --device-solid-line: #2563c7; --device-solid-ink: #082f6c; --device-gradient: linear-gradient(135deg, #edf6ff, #b9dcff); }
+.device-pocket { --device-tint: #d6f2e3; --device-line: #4ec08a; --device-ink: #0f5f3a; --device-solid: #6fd4a2; --device-solid-line: #1f9d63; --device-solid-ink: #063a23; --device-gradient: linear-gradient(135deg, #effbf3, #b5e9cc); }
+.device-nano   { --device-tint: #ffe7cc; --device-line: #f0a460; --device-ink: #8a4a08; --device-solid: #ffab5e; --device-solid-line: #d97316; --device-solid-ink: #5c2c04; --device-gradient: linear-gradient(135deg, #fff6ec, #ffd8ae); }
+
+.revenue-device-card small { display: block; margin-top: 8px; font-weight: 700; }
+.info-card.revenue-device-card { background: var(--device-gradient); }
+.revenue-device-badge {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--device-tint);
+  color: var(--device-ink);
+}
 .revenue-table { min-width: 620px; }
 @media (max-width: 600px) {
   .revenue-header { display: grid; }
   .revenue-filters { display: grid; grid-template-columns: 1fr; width: 100%; }
   .revenue-filters .schedule-input { width: 100%; }
-  .revenue-summary { grid-template-columns: 1fr; }
 }
 .brand-logo-sidebar {
   width: 48px;
@@ -318,13 +343,35 @@ input {
   gap: 16px;
   margin-bottom: 20px;
 }
-.schedule-add-btn, .schedule-actions button {
+.schedule-add-btn, .schedule-actions button, .schedule-sync-btn {
   border: 0;
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
   font-weight: 700;
 }
+
+.schedule-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.schedule-sync-btn {
+  border: 1px solid #d94f8a;
+  background: #fff;
+  color: #b52f6b;
+}
+
+.sheet-sync-status {
+  color: #6b7280;
+  font-size: 0.82rem;
+}
+
+.sheet-sync-status[data-state="saved"] { color: #16803c; }
+.sheet-sync-status[data-state="error"] { color: #b42318; }
 .schedule-add-btn, .save-row { background: #d94f8a; color: #fff; }
 .edit-row { background: #ffe0ec; color: #8b172f; }
 .delete-row { background: #ffe1e1; color: #a51d1d; }
@@ -489,8 +536,17 @@ input {
   border-radius: 50%;
 }
 .calendar-day-today .calendar-day-number { background: #d94f8a; color: #fff; }
-.calendar-day-customers { display: grid; gap: 5px; margin-top: 5px; }
+.calendar-day-customers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  margin-top: 5px;
+}
 .calendar-day-customers span {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 5px 7px;
   border-radius: 7px;
   background: #ffe0ec;
@@ -501,18 +557,36 @@ input {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+.calendar-day-customers strong { min-width: 0; }
+.calendar-day-customers small {
+  font-size: 0.67rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+.calendar-day-customers span.calendar-customer {
+  background: var(--device-tint);
+  border: 1px solid var(--device-line);
+  color: var(--device-ink);
+}
 table {
   width: 100%;
   border-collapse: collapse;
 }
-#scheduleTable th:nth-child(4),
-#scheduleTable td:nth-child(4) {
+#scheduleTable th:nth-child(5),
+#scheduleTable td:nth-child(5) {
   min-width: 140px;
 }
-#scheduleTable th:nth-child(7),
-#scheduleTable td:nth-child(7) {
+#scheduleTable th:nth-child(8),
+#scheduleTable td:nth-child(8) {
   min-width: 180px;
   overflow-wrap: anywhere;
+}
+.device-select {
+  min-width: 134px;
+  background: var(--device-solid);
+  border: 2px solid var(--device-solid-line);
+  color: var(--device-solid-ink);
+  font-weight: 700;
 }
 .editable-cell { cursor: text; }
 .editable-cell:hover {
@@ -591,9 +665,10 @@ td {
 }
 @media (max-width: 900px) {
   .dashboard-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sidebar {
+    min-width: 0;
     position: sticky;
     top: 0;
     z-index: 20;
@@ -620,6 +695,7 @@ td {
   .menu {
     display: flex;
     flex: 1;
+    min-width: 0; /* không có dòng này, nav rộng bằng nội dung và đẩy cả trang tràn ngang */
     gap: 6px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -642,14 +718,14 @@ td {
     padding-inline: 20px;
     -webkit-overflow-scrolling: touch;
   }
-  #scheduleTable { min-width: 1180px; }
+  #scheduleTable { min-width: 1300px; }
 }
 
 @media (max-width: 600px) {
   .sidebar { gap: 8px; padding: 8px 10px; }
   .brand-logo-sidebar { width: 36px; height: 23px; }
   .menu-item { padding: 8px 10px; font-size: 0.86rem; }
-  .dashboard-main { padding: 14px 12px; }
+  .dashboard-main { padding: 14px 12px 56px; } /* chừa chỗ cho huy hiệu thiết bị online */
   .dashboard-header { margin-bottom: 20px; }
   .dashboard-header h1 { font-size: 1.55rem; line-height: 1.2; }
   .cards-grid {
@@ -674,4 +750,200 @@ td {
     min-width: 650px;
   }
   .calendar-day { min-height: 96px; padding: 7px; }
+}
+
+/* Hộp thoại sửa khách trong ô lịch */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(60, 20, 40, 0.45);
+  overflow-y: auto;
+}
+.modal-card {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(120, 30, 70, 0.25);
+}
+.modal-card h3 { margin: 0 0 6px; color: #9b1c48; }
+.modal-hint { margin: 0 0 16px; color: #6b7280; font-size: 0.84rem; line-height: 1.5; }
+.customer-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(216, 128, 165, 0.3);
+  border-radius: 14px;
+}
+.customer-row .customer-name { width: 100%; }
+.device-picker {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.device-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: #f6f6f6;
+  color: #6b7280;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Ghi đè quy tắc label/span/input toàn cục ở đầu file, vốn dành cho form đăng nhập. */
+.device-chip span {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.device-chip input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--device-solid-line, #d94f8a);
+}
+.device-chip:focus-within { outline: 2px solid #d94f8a; outline-offset: 2px; }
+.device-chip:has(input:checked) {
+  background: var(--device-tint);
+  border-color: var(--device-line);
+  color: var(--device-ink);
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+@media (max-width: 600px) {
+  .modal-card { padding: 16px; border-radius: 18px; }
+  .modal-actions button { flex: 1; }
+}
+
+/* ---------- Điện thoại ---------- */
+@media (max-width: 600px) {
+  /* Tiêu đề panel và nhóm nút: xếp dọc, nút giãn đều, không tràn mép */
+  .panel-header { flex-direction: column; align-items: stretch; gap: 10px; }
+  .panel-header h2 { font-size: 1.15rem; }
+  .schedule-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .schedule-header-actions .sheet-sync-status { flex: 1 0 100%; }
+  .schedule-header-actions button { flex: 1 1 100%; padding: 11px 14px; }
+
+  /* Bảng lịch thuê: mỗi dòng thành một thẻ, nhãn cột lấy từ data-label,
+     thay cho việc cuộn ngang 1300px. */
+  #scheduleTable { min-width: 0; display: block; }
+  #scheduleTable thead { display: none; }
+  #scheduleTable tbody, #scheduleTable tr, #scheduleTable td { display: block; width: auto; }
+  #scheduleTable tr {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(216, 128, 165, 0.35);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.96);
+  }
+  #scheduleTable td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 5px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  #scheduleTable td::before {
+    content: attr(data-label);
+    color: #9b1c48;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  #scheduleTable td[colspan]::before { content: none; }
+  #scheduleTable td[colspan] { display: block; text-align: center; }
+  /* Hai nút thao tác phải nằm cùng một hàng, nên ô này dùng flex thay vì grid */
+  #scheduleTable td.schedule-actions { display: flex; align-items: center; gap: 8px; }
+  #scheduleTable td.schedule-actions::before { flex: 0 0 96px; }
+  #scheduleTable .device-select, #scheduleTable .status-select, #scheduleTable .schedule-input { width: 100%; min-width: 0; }
+  .table-wrap:has(#scheduleTable) { margin-inline: 0; padding-inline: 0; overflow-x: visible; }
+
+  /* Thẻ doanh thu: 2 cột cho đỡ phải cuộn dài */
+  .cards-grid.revenue-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .revenue-summary .info-card { padding: 14px 12px; }
+  .revenue-summary .info-card h2 { font-size: 1.15rem; }
+  .revenue-summary .info-card p { margin-bottom: 6px; font-size: 0.84rem; }
+  .revenue-device-card small { margin-top: 6px; font-size: 0.76rem; }
+
+  /* Lịch tháng: trên điện thoại hiện cả 7 cột vừa màn hình, mỗi khách thu lại
+     thành một vạch màu theo thiết bị. Bấm vào ngày để xem tên và sửa. */
+  .calendar-weekdays, .calendar-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
+  .calendar-weekdays { padding: 8px 0; font-size: 0.72rem; }
+  .calendar-toolbar { min-width: 0; padding: 8px 0 12px; }
+  .calendar-toolbar h3 { font-size: 1rem; }
+  .calendar-toolbar button { width: 34px; height: 34px; font-size: 1.25rem; }
+  .calendar-day { min-height: 56px; padding: 4px 3px; }
+  .calendar-day-number { font-size: 0.76rem; }
+  .calendar-day-customers { gap: 3px; margin-top: 4px; }
+  .calendar-day-customers span.calendar-customer {
+    display: block;
+    height: 6px;
+    padding: 0;
+    border-radius: 3px;
+    overflow: hidden;
+    text-indent: -999px;
+  }
+  .calendar-day-customers strong, .calendar-day-customers small { display: none; }
+  .rental-calendar-list { margin-inline: 0; padding-inline: 0; }
+
+  /* Bảng doanh thu cũng chuyển sang dạng thẻ như bảng lịch thuê */
+  .revenue-table { min-width: 0; display: block; }
+  .revenue-table thead { display: none; }
+  .revenue-table tbody, .revenue-table tr, .revenue-table td { display: block; width: auto; }
+  .revenue-table tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(216, 128, 165, 0.35);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.96);
+  }
+  .revenue-table td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 4px 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .revenue-table td::before {
+    content: attr(data-label);
+    color: #9b1c48;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+  .revenue-table td[colspan] { display: block; text-align: center; }
+  .revenue-table td[colspan]::before { content: none; }
+  .table-wrap:has(.revenue-table) { margin-inline: 0; padding-inline: 0; overflow-x: visible; }
+
+  /* Huy hiệu số thiết bị online: nhỏ lại để bớt che nội dung */
+  .online-device-count { right: 10px; bottom: 10px; padding: 6px 10px; font-size: 0.72rem; }
 }
