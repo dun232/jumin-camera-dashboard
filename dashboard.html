@@ -426,22 +426,33 @@
         return [key,text];
       }));
     }
-    function sameSheetEntries(expected,actual){
-      if(expected.length!==actual.length) return false;
+    // Trả về mô tả chỗ lệch đầu tiên, hoặc null nếu Trang tính khớp hoàn toàn.
+    // Có mô tả cụ thể thì khi đồng bộ hỏng còn biết trường nào sai mà sửa.
+    function sheetMismatch(expected,actual){
+      if(expected.length!==actual.length) return `số dòng khác nhau: gửi đi ${expected.length}, đọc lại ${actual.length}`;
       const actualById=new Map(actual.map(entry=>[String(entry.id||''),normalizedSheetEntry(entry)]));
-      return expected.every(entry=>{
+      for(const entry of expected){
         const normalized=normalizedSheetEntry(entry);
         const saved=actualById.get(normalized.id);
-        return saved&&Object.keys(normalized).every(key=>normalized[key]===saved[key]);
-      });
+        if(!saved) return `không tìm thấy dòng id "${normalized.id}" trong Trang tính`;
+        for(const key of Object.keys(normalized)){
+          if(normalized[key]!==saved[key]) return `dòng "${entry.name||normalized.id}", cột ${key}: gửi "${normalized[key]}" nhưng đọc lại "${saved[key]}"`;
+        }
+      }
+      return null;
     }
     async function confirmSheetWrite(entries){
+      let lastMismatch='không đọc lại được Trang tính';
       for(const delay of [500,1000,1500]){
         await new Promise(resolve=>setTimeout(resolve,delay));
         const confirmation=await sheetSyncRequest('read');
-        if(confirmation&&Array.isArray(confirmation.entries)&&sameSheetEntries(entries,confirmation.entries)) return true;
+        if(confirmation&&Array.isArray(confirmation.entries)){
+          const mismatch=sheetMismatch(entries,confirmation.entries);
+          if(!mismatch) return true;
+          lastMismatch=mismatch;
+        }
       }
-      return false;
+      return lastMismatch;
     }
     async function syncEntriesToSheet(){
       if(sheetWriteInProgress){ sheetWriteQueued=true; return false; }
@@ -450,8 +461,9 @@
       setSheetSyncStatus('saving','Đang lưu vào Trang tính…');
       try{
         await sheetSyncRequest('write',entries);
-        if(!await confirmSheetWrite(entries)){
-          throw new Error('Dữ liệu đọc lại chưa khớp với dữ liệu vừa lưu');
+        const mismatch=await confirmSheetWrite(entries);
+        if(mismatch!==true){
+          throw new Error(`Dữ liệu đọc lại chưa khớp — ${mismatch}`);
         }
         setSheetSyncStatus('saved',`Đã lưu ${entries.length} lịch lúc ${new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`);
         return true;
