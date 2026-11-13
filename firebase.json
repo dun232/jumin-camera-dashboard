@@ -9,6 +9,7 @@
       ".firebaserc",
       "firebase-debug.log",
       "sheet.csv",
+      "sheet-public.csv",
       "sanitize-sheet.js",
       "prepare-database.js",
       "preview-server.js",
