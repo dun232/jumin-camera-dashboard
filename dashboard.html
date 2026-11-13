@@ -594,23 +594,25 @@
     const DAY_MS=24*60*60*1000;
     function dayDiff(from,to){ return Math.round((to-from)/DAY_MS); }
     function formatDayMonth(date){ return `${date.getDate()}/${date.getMonth()+1}`; }
-    // Thời lượng của cả đơn thuê, không phải của riêng một ngày: đơn kéo dài
-    // nhiều ngày ghi gộp thành "3 ngày", đơn trong ngày ghi theo giờ ("6h").
-    function rentalDurationLabel(entry){
+    const SHORT_RENTAL_MINUTES=6*60;   // từ 6 tiếng trở xuống thì vạch chỉ chiếm nửa ô
+    const AFTERNOON_START=14*60;       // mốc chia ca sáng và ca chiều
+    // Thời lượng của cả đơn thuê, không phải của riêng một ngày. Trả kèm giờ
+    // bắt đầu để ô lịch biết vẽ vạch dài hay ngắn, nằm nửa trái hay nửa phải.
+    function rentalSpan(entry){
       const range=entryDateRange(entry);
-      if(!range) return '';
+      if(!range) return null;
       const values=rentalDateTimeValues(entry);
       const toMinutes=value=>{ const match=String(value||'').match(/^(\d{1,2}):(\d{2})/); return match?Number(match[1])*60+Number(match[2]):null; };
       const from=toMinutes(entry.rentalStartTime||values.startTime);
       const to=toMinutes(entry.rentalEndTime||values.endTime);
       // Có đủ giờ nhận và giờ trả thì tính khoảng thật, nếu không thì đếm ngày
       // trên lịch — thuê 13/11 đến 16/11 là 4 ngày theo cách cửa hàng tính.
-      if(from!==null&&to!==null){
-        const minutes=(range.end-range.start)/60000+(to-from);
-        if(minutes>0&&minutes<24*60){ const hours=Math.floor(minutes/60), rest=minutes%60; return rest?`${hours}h${String(rest).padStart(2,'0')}`:`${hours}h`; }
-        if(minutes>0) return `${Math.ceil(minutes/(24*60))} ngày`;
-      }
-      return `${dayDiff(range.start,range.end)+1} ngày`;
+      const measured=from!==null&&to!==null?(range.end-range.start)/60000+(to-from):0;
+      const minutes=measured>0?measured:(dayDiff(range.start,range.end)+1)*24*60;
+      const label=minutes<24*60
+        ? (minutes%60?`${Math.floor(minutes/60)}h${String(minutes%60).padStart(2,'0')}`:`${minutes/60}h`)
+        : `${Math.ceil(minutes/(24*60))} ngày`;
+      return {minutes,startMinutes:from,label};
     }
     // Trang "Lịch hiện tại": chỉ các đơn còn phải theo dõi từ hôm nay trở đi.
     // Đơn đã kết thúc theo ngày, đơn đánh dấu Hoàn thành và đơn hủy đều ẩn đi.
@@ -662,7 +664,7 @@
       const daysInPreviousMonth=new Date(year,month,0).getDate();
       const today=new Date();
       const cells=[];
-      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const visibleEntries=entries; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${visibleEntries.map(slot=>{ const entry=slot.entry; const record=deviceRecord(entry.device); const device=record.name; const spanClass=slot.isStart&&slot.isEnd?'span-single':slot.isStart?'span-start':slot.isEnd?'span-end':'span-middle'; const duration=rentalDurationLabel(entry); return `<span class="calendar-customer device-${record.variant} ${spanClass}" title="${escapeHTML((entry.name||'Chưa có thông tin')+' — '+device+(duration?' — '+duration:''))}"><strong>${escapeHTML(entry.name||'Chưa có thông tin')}</strong><small>${device}${duration?` · <b>${duration}</b>`:''}</small></span>`; }).join('')}</div></div>`); }
+      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const visibleEntries=entries; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${visibleEntries.map(slot=>{ const entry=slot.entry; const record=deviceRecord(entry.device); const device=record.name; const spanClass=slot.isStart&&slot.isEnd?'span-single':slot.isStart?'span-start':slot.isEnd?'span-end':'span-middle'; const span=rentalSpan(entry); const halfClass=span&&span.minutes<=SHORT_RENTAL_MINUTES?(span.startMinutes!==null&&span.startMinutes>=AFTERNOON_START?' half-right':' half-left'):''; return `<span class="calendar-customer device-${record.variant} ${spanClass}${halfClass}" title="${escapeHTML((entry.name||'Chưa có thông tin')+' — '+device+(span?' — '+span.label:''))}"><strong>${escapeHTML(entry.name||'Chưa có thông tin')}</strong><small>${device}</small></span>`; }).join('')}</div></div>`); }
       container.innerHTML=`<div class="calendar-toolbar"><button id="calendarPrevious" type="button" aria-label="Tháng trước">‹</button><h3>Tháng ${month+1} / ${year}</h3><button id="calendarNext" type="button" aria-label="Tháng sau">›</button></div><div class="calendar-weekdays"><span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span></div><div class="calendar-grid">${cells.join('')}</div>`;
       document.getElementById('calendarPrevious')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month-1,1); renderRentalCalendar(); });
       document.getElementById('calendarNext')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month+1,1); renderRentalCalendar(); });

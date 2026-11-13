@@ -1035,5 +1035,9 @@ td {
   .upcoming-facts { grid-template-columns: 1fr; }
 }
 
-/* Thời lượng thuê trong ô lịch: đậm hơn tên máy để liếc là thấy */
-.calendar-day-customers small b { font-weight: 800; opacity: 1; }
+/* Độ dài vạch cho biết thời lượng thuê: trên 6 tiếng thì kín ô, từ 6 tiếng trở
+   xuống chỉ nửa ô — nửa trái là ca sáng, nửa phải là ca chiều (mốc 14h00). */
+.calendar-customer.half-left,
+.calendar-customer.half-right { width: 50%; }
+.calendar-customer.half-left { justify-self: start; }
+.calendar-customer.half-right { justify-self: end; }
