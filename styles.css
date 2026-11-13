@@ -1034,3 +1034,6 @@ td {
   .upcoming-card { padding: 12px 13px; border-radius: 14px; }
   .upcoming-facts { grid-template-columns: 1fr; }
 }
+
+/* Thời lượng thuê trong ô lịch: đậm hơn tên máy để liếc là thấy */
+.calendar-day-customers small b { font-weight: 800; opacity: 1; }
