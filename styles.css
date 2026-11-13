@@ -568,6 +568,23 @@ input {
   border: 1px solid var(--device-line);
   color: var(--device-ink);
 }
+/* Đơn thuê nhiều ngày: chỉ bo góc ở ngày đầu và ngày cuối, các ngày ở giữa
+   để vuông và bỏ viền cạnh tiếp giáp cho trông liền một dải. */
+.calendar-customer.span-start {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-color: transparent;
+}
+.calendar-customer.span-middle {
+  border-radius: 0;
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+.calendar-customer.span-end {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-color: transparent;
+}
 table {
   width: 100%;
   border-collapse: collapse;
@@ -893,26 +910,19 @@ td {
   .revenue-summary .info-card p { margin-bottom: 6px; font-size: 0.84rem; }
   .revenue-device-card small { margin-top: 6px; font-size: 0.76rem; }
 
-  /* Lịch tháng: trên điện thoại hiện cả 7 cột vừa màn hình, mỗi khách thu lại
-     thành một vạch màu theo thiết bị. Bấm vào ngày để xem tên và sửa. */
-  .calendar-weekdays, .calendar-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
+  /* Lịch tháng: vẫn hiện tên khách và dòng máy, nên ô phải đủ rộng để đọc —
+     lưới rộng hơn màn hình và cuộn ngang. */
+  .calendar-weekdays, .calendar-grid { grid-template-columns: repeat(7, minmax(88px, 1fr)); min-width: 640px; }
   .calendar-weekdays { padding: 8px 0; font-size: 0.72rem; }
   .calendar-toolbar { min-width: 0; padding: 8px 0 12px; }
   .calendar-toolbar h3 { font-size: 1rem; }
   .calendar-toolbar button { width: 34px; height: 34px; font-size: 1.25rem; }
-  .calendar-day { min-height: 56px; padding: 4px 3px; }
+  .calendar-day { min-height: 74px; padding: 5px 4px; }
   .calendar-day-number { font-size: 0.76rem; }
   .calendar-day-customers { gap: 3px; margin-top: 4px; }
-  .calendar-day-customers span.calendar-customer {
-    display: block;
-    height: 6px;
-    padding: 0;
-    border-radius: 3px;
-    overflow: hidden;
-    text-indent: -999px;
-  }
-  .calendar-day-customers strong, .calendar-day-customers small { display: none; }
-  .rental-calendar-list { margin-inline: 0; padding-inline: 0; }
+  .calendar-day-customers span.calendar-customer { padding: 4px 5px; font-size: 0.68rem; }
+  .calendar-day-customers small { font-size: 0.6rem; }
+  .rental-calendar-list { margin-inline: -12px; padding-inline: 12px; }
 
   /* Bảng doanh thu cũng chuyển sang dạng thẻ như bảng lịch thuê */
   .revenue-table { min-width: 0; display: block; }
