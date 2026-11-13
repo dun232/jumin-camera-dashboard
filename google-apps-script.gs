@@ -148,6 +148,22 @@ function normalizeDevice_(device) {
   return DEVICES_[0];
 }
 
+/**
+ * Chạy tay từ trình chỉnh sửa Apps Script (không cần triển khai lại) sau khi
+ * thêm máy mới vào DEVICES_. Đặt lại danh sách chọn ở cột Thiết bị cho khớp.
+ */
+function capNhatDropdownThietBi() {
+  var sheet = getSyncSheet_();
+  var column = HEADERS.indexOf('Thiết bị') + 1;
+  var rows = Math.max(sheet.getMaxRows() - 1, 1);
+  var rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(DEVICES_, true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, column, rows, 1).setDataValidation(rule);
+  return 'Đã cập nhật danh sách chọn: ' + DEVICES_.join(', ');
+}
+
 function json_(value) {
   return ContentService.createTextOutput(JSON.stringify(value))
     .setMimeType(ContentService.MimeType.JSON);
