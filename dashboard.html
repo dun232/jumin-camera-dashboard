@@ -27,15 +27,15 @@
         <div class="brand-text">jumin.camera.hn</div>
       </div>
       <nav class="menu">
-        <a class="menu-item active" href="#overview" data-view="overview">Tổng quan</a>
-        <a class="menu-item" href="#upcoming" data-view="upcoming">Đang &amp; sắp thuê</a>
+        <a class="menu-item active" href="#upcoming" data-view="upcoming">Lịch hiện tại</a>
+        <a class="menu-item" href="#overview" data-view="overview">Tổng quan</a>
         <a class="menu-item" href="#rental-calendar" data-view="rental-calendar">Lịch thuê</a>
         <a class="menu-item" href="#revenue" data-view="revenue">Doanh thu</a>
         <a class="menu-item" href="#devices" data-view="devices">Thiết bị</a>
       </nav>
     </aside>
     <main class="dashboard-main">
-      <section id="overview">
+      <section id="overview" class="dashboard-view-hidden">
         <header class="dashboard-header">
           <div>
             <p class="small-label">Xin chào, chủ cửa hàng</p>
@@ -67,7 +67,7 @@
           <p id="directLoginSetupMessage" role="alert"></p>
         </section>
       </section>
-      <section id="schedule" class="panel">
+      <section id="schedule" class="panel dashboard-view-hidden">
         <div class="panel-header">
           <h2>Lịch thuê thực tế</h2>
           <div class="schedule-header-actions">
@@ -99,11 +99,11 @@
         <div id="schedulePagination" style="margin-top: 16px; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;">
         </div>
       </section>
-      <section id="upcoming" class="panel dashboard-view-hidden">
+      <section id="upcoming" class="panel">
         <div class="panel-header">
           <div>
             <p class="small-label">Từ hôm nay trở đi</p>
-            <h2>Đang &amp; sắp thuê</h2>
+            <h2>Lịch hiện tại</h2>
           </div>
           <p class="upcoming-summary"><span id="upcomingActiveCount">0</span> đang thuê · <span id="upcomingFutureCount">0</span> sắp tới</p>
         </div>
@@ -243,6 +243,9 @@
       if(!panel||!user||user.email?.toLowerCase()!=='apeach232@gmail.com') return;
       const hasPassword=user.providerData.some(provider=>provider.providerId==='password');
       panel.hidden=hasPassword;
+      // Form này nằm trong mục Tổng quan, mà dashboard mở mặc định ở Lịch hiện tại,
+      // nên phải chuyển mục thì người dùng mới thấy được form.
+      if(!hasPassword) switchDashboardView('overview');
       if(hasPassword) return;
       document.getElementById('directLoginSetupForm')?.addEventListener('submit',async event=>{
         event.preventDefault();
@@ -898,6 +901,7 @@
     }
     function loadNow(){ const localPreview=['localhost','127.0.0.1'].includes(window.location.hostname); firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error); const startDashboard=async user=>{ if(user&&isAllowedEmail(user.email)&&sessionExpired()){ await firebase.auth().signOut(); localStorage.removeItem(AUTH_LAST_ACTIVE_KEY); user=null; } if(!user || !isAllowedEmail(user.email)){ window.location.replace('/'); return; } if(!document.getElementById('scheduleTable')){ window.location.reload(); return; } document.body.style.visibility='visible'; markAuthActivity(); startAuthActivityTracking(); startOnlinePresence(user); startScheduleRealtimeSync();
       renderDeviceChrome();
+      switchDashboardView('upcoming');
       document.getElementById('calendarEditorAdd')?.addEventListener('click',()=>{
         const rows=document.getElementById('calendarEditorRows');
         const row=buildCustomerRow('',[DEFAULT_DEVICE],'');
