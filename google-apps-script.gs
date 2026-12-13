@@ -135,7 +135,14 @@ function normalizePhoneForSheet_(phone) {
   return String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
 }
 
-var DEVICES_ = ['Canon R50', 'Fuji XS10', 'DJI Pocket 4', 'DJI Osmo Nano'];
+var DEVICES_ = [
+  'Canon R50',
+  'Fuji XS10 + XC 15-45',
+  'Fuji XS10 + Sigma 18-50',
+  'Lens Sigma 18-50',
+  'DJI Pocket 4',
+  'DJI Osmo Nano'
+];
 
 function normalizeDevice_(device) {
   var raw = String(device || '').trim();
@@ -144,7 +151,10 @@ function normalizeDevice_(device) {
   }
   if (/nano/i.test(raw)) return 'DJI Osmo Nano';
   if (/pocket/i.test(raw)) return 'DJI Pocket 4';
-  if (/fuji|x-?s\s?10/i.test(raw)) return 'Fuji XS10';
+  // Thứ tự quan trọng: "Lens ..." là bản thuê lẻ, còn lại có "sigma" là bản kèm body.
+  if (/^\s*lens/i.test(raw)) return 'Lens Sigma 18-50';
+  if (/sigma/i.test(raw)) return 'Fuji XS10 + Sigma 18-50';
+  if (/fuji|x-?s\s?10|xc\s*15/i.test(raw)) return 'Fuji XS10 + XC 15-45';
   return DEVICES_[0];
 }
 

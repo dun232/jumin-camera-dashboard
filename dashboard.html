@@ -368,11 +368,16 @@
     // Nguồn duy nhất cho danh sách thiết bị cho thuê.
     // Thêm máy mới = thêm một dòng ở đây + một dòng .device-<variant> trong styles.css.
     // Bộ lọc doanh thu, thẻ doanh thu, badge, ô lịch và select đều sinh ra từ bảng này.
+    // XS10 luôn đi kèm đúng một lens nên mỗi tổ hợp là một mục riêng; lens Sigma
+    // còn cho thuê lẻ nên có mục của nó. Alias phải loại trừ nhau: "Fuji XS10"
+    // cũ trong Sheet về bản kit XC, chuỗi bắt đầu bằng "Lens" về bản thuê lẻ.
     const DEVICES=[
-      {name:'Canon R50',     variant:'canon',  color:'màu hồng',    alias:/canon|r50/i},
-      {name:'Fuji XS10',     variant:'fuji',   color:'màu xanh',    alias:/fuji|x-?s\s?10/i},
-      {name:'DJI Pocket 4',  variant:'pocket', color:'màu xanh lá', alias:/pocket/i},
-      {name:'DJI Osmo Nano', variant:'nano',   color:'màu cam',     alias:/nano/i}
+      {name:'Canon R50',               variant:'canon',  color:'màu hồng',    alias:/canon|r50/i},
+      {name:'Fuji XS10 + XC 15-45',    variant:'fuji',   color:'màu xanh',    alias:/xc\s*15|^(?!.*sigma).*(?:fuji|x-?s\s?10)/i},
+      {name:'Fuji XS10 + Sigma 18-50', variant:'sigma',  color:'màu chàm',    alias:/^(?!\s*lens).*sigma/i},
+      {name:'Lens Sigma 18-50',        variant:'lens',   color:'màu tím',     alias:/^\s*lens/i},
+      {name:'DJI Pocket 4',            variant:'pocket', color:'màu xanh lá', alias:/pocket/i},
+      {name:'DJI Osmo Nano',           variant:'nano',   color:'màu cam',     alias:/nano/i}
     ];
     const DEVICE_NAMES=DEVICES.map(device=>device.name);
     const DEFAULT_DEVICE=DEVICES[0].name;
