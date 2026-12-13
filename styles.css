@@ -409,13 +409,18 @@ input {
   min-width: 210px;
 }
 .rental-datetime label { margin: 0; }
+/* Hai ô giờ xếp ngang khi đủ chỗ, tự xuống dòng khi cột hẹp. Không có
+   min-width: 0 thì ô giờ giữ nguyên 110px của .schedule-input và tràn ra ngoài. */
 .rental-time-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 8px;
 }
+.rental-time-row label { min-width: 0; }
+.rental-time-row .schedule-input { min-width: 0; }
 .rental-time-fieldset {
   margin: 2px 0 0;
+  min-width: 0; /* fieldset mặc định không co nhỏ hơn nội dung */
   padding: 9px;
   border: 1px solid #e4a9c0;
   border-radius: 8px;
