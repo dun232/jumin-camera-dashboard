@@ -610,6 +610,20 @@ table {
   color: var(--device-solid-ink);
   font-weight: 700;
 }
+/* Danh sách xổ xuống để trắng, nếu không nó kế thừa màu máy của nút và các
+   dòng chìm vào nhau. Mục đang chọn tô xám; màu khi rê chuột do hệ điều hành
+   vẽ nên một số trình duyệt bỏ qua phần này. */
+.device-select option {
+  background: #ffffff;
+  color: #1f2937;
+  font-weight: 600;
+}
+.device-select option:checked,
+.device-select option:hover,
+.device-select option:focus {
+  background: #e5e7eb;
+  color: #111827;
+}
 .editable-cell { cursor: text; }
 .editable-cell:hover {
   background: #fff1f6;
