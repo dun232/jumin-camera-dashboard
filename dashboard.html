@@ -372,13 +372,13 @@
     // còn cho thuê lẻ nên có mục của nó. Alias phải loại trừ nhau: "Fuji XS10"
     // cũ trong Sheet về bản kit XC, chuỗi bắt đầu bằng "Lens" về bản thuê lẻ.
     const DEVICES=[
-      {name:'Canon R50 #1',            variant:'canon',  color:'hồng nhạt',   alias:/^(?!.*(?:#\s*2|máy\s*2)).*(?:canon|r50)/i},
-      {name:'Canon R50 #2',            variant:'canon2', color:'hồng đậm',    alias:/#\s*2|máy\s*2/i},
-      {name:'Fuji XS10 + XC 15-45',    variant:'fuji',   color:'màu xanh',    alias:/xc\s*15|^(?!.*sigma).*(?:fuji|x-?s\s?10)/i},
-      {name:'Fuji XS10 + Sigma 18-50', variant:'sigma',  color:'màu chàm',    alias:/^(?!\s*lens).*sigma/i},
-      {name:'Lens Sigma 18-50',        variant:'lens',   color:'màu tím',     alias:/^\s*lens/i},
-      {name:'DJI Pocket 4',            variant:'pocket', color:'màu xanh lá', alias:/pocket/i},
-      {name:'DJI Osmo Nano',           variant:'nano',   color:'màu cam',     alias:/nano/i}
+      {name:'Canon R50 #1',            short:'R50 #1',      variant:'canon',  color:'hồng nhạt',   alias:/^(?!.*(?:#\s*2|máy\s*2)).*(?:canon|r50)/i},
+      {name:'Canon R50 #2',            short:'R50 #2',      variant:'canon2', color:'hồng đậm',    alias:/#\s*2|máy\s*2/i},
+      {name:'Fuji XS10 + XC 15-45',    short:'XS10 · XC',   variant:'fuji',   color:'màu xanh',    alias:/xc\s*15|^(?!.*sigma).*(?:fuji|x-?s\s?10)/i},
+      {name:'Fuji XS10 + Sigma 18-50', short:'XS10 · Sigma',variant:'sigma',  color:'màu chàm',    alias:/^(?!\s*lens).*sigma/i},
+      {name:'Lens Sigma 18-50',        short:'Lens Sigma',  variant:'lens',   color:'màu tím',     alias:/^\s*lens/i},
+      {name:'DJI Pocket 4',            short:'Pocket 4',    variant:'pocket', color:'màu xanh lá', alias:/pocket/i},
+      {name:'DJI Osmo Nano',           short:'Osmo Nano',   variant:'nano',   color:'màu cam',     alias:/nano/i}
     ];
     const DEVICE_NAMES=DEVICES.map(device=>device.name);
     const DEFAULT_DEVICE=DEVICES[0].name;
@@ -651,7 +651,7 @@
         ].join('');
         return `<article class="upcoming-card device-${record.variant}">
           <header><h4>${escapeHTML(entry.name||'Chưa có thông tin')}</h4><span class="revenue-device-badge device-${record.variant}">${escapeHTML(record.name)}</span></header>
-          <p class="upcoming-when"><strong>${escapeHTML(entry.rentalRange||formatDayMonth(slot.range.start))}</strong><span class="upcoming-timing">${timing}</span></p>
+          <p class="upcoming-when"><strong>${escapeHTML(rentalRangeText(entry)||formatDayMonth(slot.range.start))}</strong><span class="upcoming-timing">${timing}</span></p>
           ${facts?`<dl class="upcoming-facts">${facts}</dl>`:''}
           ${entry.note?`<p class="upcoming-note">${escapeHTML(entry.note)}</p>`:''}
         </article>`;
@@ -670,7 +670,7 @@
       const daysInPreviousMonth=new Date(year,month,0).getDate();
       const today=new Date();
       const cells=[];
-      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const visibleEntries=entries; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${visibleEntries.map(slot=>{ const entry=slot.entry; const record=deviceRecord(entry.device); const device=record.name; const spanClass=slot.isStart&&slot.isEnd?'span-single':slot.isStart?'span-start':slot.isEnd?'span-end':'span-middle'; const span=rentalSpan(entry); const halfClass=span&&span.minutes<=SHORT_RENTAL_MINUTES?(span.startMinutes!==null&&span.startMinutes>=AFTERNOON_START?' half-right':' half-left'):''; return `<span class="calendar-customer device-${record.variant} ${spanClass}${halfClass}" title="${escapeHTML((entry.name||'Chưa có thông tin')+' — '+device+(span?' — '+span.label:''))}"><strong>${escapeHTML(entry.name||'Chưa có thông tin')}</strong><small>${device}</small></span>`; }).join('')}</div></div>`); }
+      for(let index=0;index<42;index++){ let day=index-firstDay+1, cellMonth=month, cellYear=year, outside=false; if(day<1){ day=daysInPreviousMonth+day; cellMonth=month-1; outside=true; }else if(day>daysInMonth){ day-=daysInMonth; cellMonth=month+1; outside=true; } if(cellMonth<0){ cellMonth=11; cellYear--; } if(cellMonth>11){ cellMonth=0; cellYear++; } const key=`${cellYear}-${cellMonth}-${day}`; const entries=groups.get(key)||[]; const visibleEntries=entries; const isToday=day===today.getDate()&&cellMonth===today.getMonth()&&cellYear===today.getFullYear(); cells.push(`<div class="calendar-day${outside?' calendar-day-outside':''}${isToday?' calendar-day-today':''}" data-calendar-date="${key}"><span class="calendar-day-number">${day}</span><div class="calendar-day-customers">${visibleEntries.map(slot=>{ const entry=slot.entry; const record=deviceRecord(entry.device); const device=record.name; const spanClass=slot.isStart&&slot.isEnd?'span-single':slot.isStart?'span-start':slot.isEnd?'span-end':'span-middle'; const span=rentalSpan(entry); const halfClass=span&&span.minutes<=SHORT_RENTAL_MINUTES?(span.startMinutes!==null&&span.startMinutes>=AFTERNOON_START?' half-right':' half-left'):''; return `<span class="calendar-customer device-${record.variant} ${spanClass}${halfClass}" title="${escapeHTML((entry.name||'Chưa có thông tin')+' — '+device+(span?' — '+span.label:''))}"><strong>${escapeHTML(entry.name||'Chưa có thông tin')}</strong><small>${escapeHTML(record.short)}</small></span>`; }).join('')}</div></div>`); }
       container.innerHTML=`<div class="calendar-toolbar"><button id="calendarPrevious" type="button" aria-label="Tháng trước">‹</button><h3>Tháng ${month+1} / ${year}</h3><button id="calendarNext" type="button" aria-label="Tháng sau">›</button></div><div class="calendar-weekdays"><span>CN</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span></div><div class="calendar-grid">${cells.join('')}</div>`;
       document.getElementById('calendarPrevious')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month-1,1); renderRentalCalendar(); });
       document.getElementById('calendarNext')?.addEventListener('click',()=>{ calendarCursor=new Date(year,month+1,1); renderRentalCalendar(); });
@@ -796,13 +796,20 @@
       if(startHint) startHint.textContent=rentalDayHint(start);
       if(endHint) endHint.textContent=rentalDayHint(end||start);
     }
+    // rentalRange nằm sẵn trong Firebase theo định dạng lúc đơn được lưu, nên
+    // dựng lại từ ngày giờ đã tách ra — đổi cách hiển thị là mọi đơn đổi theo.
+    function rentalRangeText(entry){
+      const values=rentalDateTimeValues(entry);
+      return values.start?formatRentalDateTime(values.start,values.end,values.startTime,values.endTime):(entry.rentalRange||'');
+    }
     function rentalDateTimeCell(entry){
       const values=rentalDateTimeValues(entry);
       return `<div class="rental-datetime"><label><span>Ngày nhận máy</span><input class="schedule-input" data-rental-start type="date" value="${values.start}"></label><label><span>Ngày trả máy <small>(bỏ trống nếu trả trong ngày)</small></span><input class="schedule-input" data-rental-end type="date" min="${values.start}" value="${values.end}"></label><fieldset class="rental-time-fieldset"><legend>Giờ nhận và giờ trả <small>(tùy chọn)</small></legend><div class="rental-time-row"><label><span>Giờ nhận <small data-day-hint="start">${rentalDayHint(values.start)}</small></span><input class="schedule-input" data-rental-start-time type="time" step="900" value="${values.startTime}"></label><label><span>Giờ trả <small data-day-hint="end">${rentalDayHint(values.end||values.start)}</small></span><input class="schedule-input" data-rental-end-time type="time" step="900" value="${values.endTime}"></label></div><button class="rental-duration-button" data-duration-hours="6" type="button">+ Thuê 6 tiếng</button></fieldset><small>Bỏ trống cả hai ô giờ nếu thuê nguyên ngày.</small></div>`;
     }
     function formatRentalDateTime(startValue,endValue,startTime='',endTime=''){
       const format=value=>{ const [year,month,day]=value.split('-'); return `${day}/${month}/${year}`; };
-      const dateText=!endValue||endValue===startValue?`Ngày ${format(startValue)}`:`Từ ngày ${format(startValue)} tới ngày ${format(endValue)}`;
+      // Gọn hết mức: cột "Thời gian thuê" hẹp, "Từ ngày … tới ngày …" vỡ tới 5 dòng.
+      const dateText=!endValue||endValue===startValue?format(startValue):`${format(startValue)} → ${format(endValue)}`;
       const timeText=startTime&&endTime?` · ${startTime}–${endTime}`:startTime?` · từ ${startTime}`:endTime?` · đến ${endTime}`:'';
       return `${dateText}${timeText}`;
     }
@@ -829,7 +836,7 @@
       if(e.id===editingId){
         return `<tr data-id="${escapeHTML(e.id)}">${cell(0,rentalDateTimeCell(e))}${cell(1,inputCell('name',e.name))}${cell(2,deviceSelect(e,true))}${cell(3,inputCell('phone',e.phone,'tel'))}${cell(4,inputCell('price',e.price))}${cell(5,statusSelect(e,true))}${cell(6,inputCell('note',e.note))}${cell(7,inputCell('socialContact',e.socialContact||''))}${cell(8,'<button class="save-row" type="button">Lưu</button><button class="cancel-row" type="button">Hủy</button>','class="schedule-actions"')}</tr>`;
       }
-      return `<tr data-id="${escapeHTML(e.id)}">${editableCell(0,'rental-start',e.rentalRange)}${editableCell(1,'name',e.name)}${cell(2,deviceSelect(e))}${editableCell(3,'phone',e.phone)}${editableCell(4,'price',e.price)}${cell(5,statusSelect(e))}${editableCell(6,'note',e.note)}${editableCell(7,'socialContact',e.socialContact||'')}${cell(8,'<button class="edit-row icon-button" type="button" title="Sửa lịch thuê" aria-label="Sửa lịch thuê">✏️</button><button class="delete-row icon-button" type="button" title="Xóa lịch thuê" aria-label="Xóa lịch thuê">🗑️</button>','class="schedule-actions"')}</tr>`;
+      return `<tr data-id="${escapeHTML(e.id)}">${editableCell(0,'rental-start',rentalRangeText(e))}${editableCell(1,'name',e.name)}${cell(2,deviceSelect(e))}${editableCell(3,'phone',e.phone)}${editableCell(4,'price',e.price)}${cell(5,statusSelect(e))}${editableCell(6,'note',e.note)}${editableCell(7,'socialContact',e.socialContact||'')}${cell(8,'<button class="edit-row icon-button" type="button" title="Sửa lịch thuê" aria-label="Sửa lịch thuê">✏️</button><button class="delete-row icon-button" type="button" title="Xóa lịch thuê" aria-label="Xóa lịch thuê">🗑️</button>','class="schedule-actions"')}</tr>`;
     }
     function renderPage(pageNum){
       const tbody=document.querySelector('#scheduleTable tbody'); if(!tbody) return;

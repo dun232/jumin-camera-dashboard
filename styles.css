@@ -149,7 +149,9 @@ input {
 }
 .dashboard-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  /* minmax(0,1fr) chứ không phải 1fr: ô lưới mặc định không co nhỏ hơn nội dung,
+     nên bảng lịch thuê rộng 1300px đẩy cả trang tràn ngang trên màn hẹp hơn thế. */
+  grid-template-columns: 280px minmax(0, 1fr);
   min-height: 100vh;
 }
 .sidebar {
@@ -277,7 +279,8 @@ input {
 }
 .dashboard-main {
   grid-column: 2;
-  padding: 32px;
+  min-width: 0;
+  padding: 32px 32px 72px; /* chừa chỗ cho huy hiệu thiết bị online ở góc dưới */
 }
 .dashboard-header {
   display: flex;
@@ -1094,5 +1097,17 @@ td {
    xuống chỉ nửa ô — nửa trái là ca sáng, nửa phải là ca chiều (mốc 14h00). */
 .calendar-customer.half-left,
 .calendar-customer.half-right { width: 50%; }
+/* Nửa ô thì không còn chỗ cho tên máy — màu vạch đã cho biết máy nào rồi. */
+.calendar-customer.half-left small,
+.calendar-customer.half-right small { display: none; }
+/* Nửa ô quá hẹp để xuống dòng tử tế — cắt bằng dấu ba chấm, tên đầy đủ nằm ở tooltip. */
+.calendar-customer.half-left,
+.calendar-customer.half-right { padding-inline: 5px; font-size: 0.68rem; }
+.calendar-customer.half-left strong,
+.calendar-customer.half-right strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .calendar-customer.half-left { justify-self: start; }
 .calendar-customer.half-right { justify-self: end; }
