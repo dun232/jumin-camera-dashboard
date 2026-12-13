@@ -644,6 +644,17 @@ table {
   background: #d1d5db;
   color: #111827;
 }
+/* Nhãn "Giờ nhận ngày 29/12": chữ phụ bám sát chữ chính, không dãn hai đầu
+   như quy tắc label span dùng cho form đăng nhập. */
+.rental-time-row label span {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rental-time-row label small {
+  font-weight: 700;
+  color: #b52f6b;
+}
 .editable-cell { cursor: text; }
 .editable-cell:hover {
   background: #fff1f6;

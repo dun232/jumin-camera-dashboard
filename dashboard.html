@@ -778,9 +778,27 @@
         endTime:normalizeTime(entry.rentalEndTime)||normalizeTime(timeMatches[1]?.[0])
       };
     }
+    // Giờ nhận thuộc ngày bắt đầu, giờ trả thuộc ngày kết thúc — không phải hai
+    // mốc trong cùng một ngày. Nhãn ghi thẳng ngày để khỏi hiểu nhầm khi thuê dài.
+    function rentalDayHint(value){
+      if(!value) return '';
+      const [,month,day]=value.split('-');
+      return `ngày ${Number(day)}/${Number(month)}`;
+    }
+    function updateRentalDayHints(wrap){
+      if(!wrap) return;
+      const start=wrap.querySelector('[data-rental-start]')?.value||'';
+      const endInput=wrap.querySelector('[data-rental-end]');
+      const end=endInput?.value||'';
+      if(endInput&&start) endInput.min=start;
+      const startHint=wrap.querySelector('[data-day-hint="start"]');
+      const endHint=wrap.querySelector('[data-day-hint="end"]');
+      if(startHint) startHint.textContent=rentalDayHint(start);
+      if(endHint) endHint.textContent=rentalDayHint(end||start);
+    }
     function rentalDateTimeCell(entry){
       const values=rentalDateTimeValues(entry);
-      return `<div class="rental-datetime"><label><span>Ngày thuê</span><input class="schedule-input" data-rental-start type="date" value="${values.start}"></label><label><span>Đến ngày <small>(nếu thuê nhiều ngày)</small></span><input class="schedule-input" data-rental-end type="date" min="${values.start}" value="${values.end}"></label><fieldset class="rental-time-fieldset"><legend>Khung giờ trong ngày <small>(tùy chọn)</small></legend><div class="rental-time-row"><label><span>Giờ nhận máy</span><input class="schedule-input" data-rental-start-time type="time" step="900" value="${values.startTime}"></label><label><span>Giờ trả máy</span><input class="schedule-input" data-rental-end-time type="time" step="900" value="${values.endTime}"></label></div><button class="rental-duration-button" data-duration-hours="6" type="button">+ Thuê 6 tiếng</button></fieldset><small>Một ngày: để trống “Đến ngày”. Có thể để trống cả hai ô giờ nếu thuê nguyên ngày.</small></div>`;
+      return `<div class="rental-datetime"><label><span>Ngày nhận máy</span><input class="schedule-input" data-rental-start type="date" value="${values.start}"></label><label><span>Ngày trả máy <small>(bỏ trống nếu trả trong ngày)</small></span><input class="schedule-input" data-rental-end type="date" min="${values.start}" value="${values.end}"></label><fieldset class="rental-time-fieldset"><legend>Giờ nhận và giờ trả <small>(tùy chọn)</small></legend><div class="rental-time-row"><label><span>Giờ nhận <small data-day-hint="start">${rentalDayHint(values.start)}</small></span><input class="schedule-input" data-rental-start-time type="time" step="900" value="${values.startTime}"></label><label><span>Giờ trả <small data-day-hint="end">${rentalDayHint(values.end||values.start)}</small></span><input class="schedule-input" data-rental-end-time type="time" step="900" value="${values.endTime}"></label></div><button class="rental-duration-button" data-duration-hours="6" type="button">+ Thuê 6 tiếng</button></fieldset><small>Bỏ trống cả hai ô giờ nếu thuê nguyên ngày.</small></div>`;
     }
     function formatRentalDateTime(startValue,endValue,startTime='',endTime=''){
       const format=value=>{ const [year,month,day]=value.split('-'); return `${day}/${month}/${year}`; };
@@ -902,6 +920,8 @@
       }
     }
     function handleStatusChange(event){
+      const rentalDateInput=event.target.closest('[data-rental-start],[data-rental-end]');
+      if(rentalDateInput){ updateRentalDayHints(rentalDateInput.closest('.rental-datetime')); return; }
       const deviceSelectElement=event.target.closest('.device-select');
       if(deviceSelectElement){
         const activeVariant=deviceVariant(deviceSelectElement.value);
