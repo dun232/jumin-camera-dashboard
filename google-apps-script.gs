@@ -136,7 +136,8 @@ function normalizePhoneForSheet_(phone) {
 }
 
 var DEVICES_ = [
-  'Canon R50',
+  'Canon R50 #1',
+  'Canon R50 #2',
   'Fuji XS10 + XC 15-45',
   'Fuji XS10 + Sigma 18-50',
   'Lens Sigma 18-50',
@@ -155,6 +156,8 @@ function normalizeDevice_(device) {
   if (/^\s*lens/i.test(raw)) return 'Lens Sigma 18-50';
   if (/sigma/i.test(raw)) return 'Fuji XS10 + Sigma 18-50';
   if (/fuji|x-?s\s?10|xc\s*15/i.test(raw)) return 'Fuji XS10 + XC 15-45';
+  // Hai body Canon giống nhau, phân biệt bằng số máy; đơn cũ không ghi số về máy 1.
+  if (/#\s*2|máy\s*2/i.test(raw)) return 'Canon R50 #2';
   return DEVICES_[0];
 }
 

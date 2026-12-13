@@ -372,7 +372,8 @@
     // còn cho thuê lẻ nên có mục của nó. Alias phải loại trừ nhau: "Fuji XS10"
     // cũ trong Sheet về bản kit XC, chuỗi bắt đầu bằng "Lens" về bản thuê lẻ.
     const DEVICES=[
-      {name:'Canon R50',               variant:'canon',  color:'màu hồng',    alias:/canon|r50/i},
+      {name:'Canon R50 #1',            variant:'canon',  color:'hồng nhạt',   alias:/^(?!.*(?:#\s*2|máy\s*2)).*(?:canon|r50)/i},
+      {name:'Canon R50 #2',            variant:'canon2', color:'hồng đậm',    alias:/#\s*2|máy\s*2/i},
       {name:'Fuji XS10 + XC 15-45',    variant:'fuji',   color:'màu xanh',    alias:/xc\s*15|^(?!.*sigma).*(?:fuji|x-?s\s?10)/i},
       {name:'Fuji XS10 + Sigma 18-50', variant:'sigma',  color:'màu chàm',    alias:/^(?!\s*lens).*sigma/i},
       {name:'Lens Sigma 18-50',        variant:'lens',   color:'màu tím',     alias:/^\s*lens/i},

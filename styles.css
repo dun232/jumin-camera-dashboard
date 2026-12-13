@@ -228,6 +228,7 @@ input {
 /* Bảng màu theo thiết bị. Thêm thiết bị mới = thêm một dòng ở đây,
    mọi nơi hiển thị (thẻ doanh thu, badge, ô lịch, select) tự lấy theo. */
 .device-canon  { --device-tint: #ffe0ec; --device-line: #f08ab2; --device-ink: #7d2145; --device-solid: #ff8fc4; --device-solid-line: #d63384; --device-solid-ink: #59112f; --device-gradient: linear-gradient(135deg, #fff0f7, #ffc6df); }
+.device-canon2 { --device-tint: #ffc9dc; --device-line: #e0558e; --device-ink: #6b0f30; --device-solid: #f2679f; --device-solid-line: #b81e63; --device-solid-ink: #45081f; --device-gradient: linear-gradient(135deg, #ffe7f1, #ffaecb); }
 .device-fuji   { --device-tint: #dbeafe; --device-line: #60a5fa; --device-ink: #174ea6; --device-solid: #78b7ff; --device-solid-line: #2563c7; --device-solid-ink: #082f6c; --device-gradient: linear-gradient(135deg, #edf6ff, #b9dcff); }
 .device-pocket { --device-tint: #d6f2e3; --device-line: #4ec08a; --device-ink: #0f5f3a; --device-solid: #6fd4a2; --device-solid-line: #1f9d63; --device-solid-ink: #063a23; --device-gradient: linear-gradient(135deg, #effbf3, #b5e9cc); }
 .device-nano   { --device-tint: #ffe7cc; --device-line: #f0a460; --device-ink: #8a4a08; --device-solid: #ffab5e; --device-solid-line: #d97316; --device-solid-ink: #5c2c04; --device-gradient: linear-gradient(135deg, #fff6ec, #ffd8ae); }
