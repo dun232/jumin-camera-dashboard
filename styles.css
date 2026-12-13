@@ -611,17 +611,37 @@ table {
   font-weight: 700;
 }
 /* Danh sách xổ xuống để trắng, nếu không nó kế thừa màu máy của nút và các
-   dòng chìm vào nhau. Mục đang chọn tô xám; màu khi rê chuột do hệ điều hành
-   vẽ nên một số trình duyệt bỏ qua phần này. */
+   dòng chìm vào nhau. base-select để trình duyệt vẽ danh sách bằng CSS thay vì
+   giao cho hệ điều hành — có vậy rê chuột mới tô xám được. Trình duyệt chưa hỗ
+   trợ (Safari, Firefox) bỏ qua dòng này và dùng danh sách gốc, vẫn chạy bình thường. */
+.device-select,
+.device-select::picker(select) {
+  appearance: base-select;
+}
+.device-select::picker(select) {
+  padding: 4px;
+  border: 1px solid #e0c3d1;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 14px 34px rgba(120, 30, 70, 0.18);
+}
 .device-select option {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
   background: #ffffff;
   color: #1f2937;
   font-weight: 600;
+  cursor: pointer;
 }
-.device-select option:checked,
+.device-select option::checkmark { display: none; }
 .device-select option:hover,
 .device-select option:focus {
   background: #e5e7eb;
+  color: #111827;
+}
+.device-select option:checked {
+  background: #d1d5db;
   color: #111827;
 }
 .editable-cell { cursor: text; }
